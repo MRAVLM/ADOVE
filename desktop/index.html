@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>ADOVE</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="logo-img" src="logo.png" alt="ADOVE" />
+      <div class="sub">دانلود جلسه و ساخت جزوه — ADOVE</div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="notes">جزوه</button>
+      <button class="tab" data-tab="download">دانلودر</button>
+      <button class="tab" data-tab="settings">تنظیمات</button>
+    </nav>
+    <div class="status-pill"><span class="dot" id="ollamaDot"></span><span id="ollamaPill">اولما</span></div>
+  </header>
+
+  <main>
+    <!-- ================= جزوه ================= -->
+    <section class="view active" id="view-notes">
+      <div class="workspace">
+        <aside class="side">
+          <div class="side-head"><div class="base-note">پوشه پایه درس‌ها</div>
+            <div class="folder" id="folderLabel">پوشه‌ای انتخاب نشده</div><div class="hint small" id="baseHint">پوشه هر درس خودکار ساخته می‌شود.</div>
+            <button class="btn tiny ghost" id="pickFolder">تغییر پوشه</button>
+          </div>
+          <div class="list" id="fileList">
+            <div class="empty">پوشه جلسه‌ها را انتخاب کنید.</div>
+          </div>
+        </aside>
+
+        <section class="work">
+          <div class="work-head">
+            <div>
+              <div class="eyebrow">فایل انتخاب‌شده</div>
+              <h1 id="pickedName">هیچ فایلی انتخاب نشده</h1>
+            </div>
+            <div class="chips" id="pickedChips"></div>
+          </div>
+
+          <div class="meta-fields">
+            <input id="courseInput" class="field" placeholder="نام درس روی جلد (مثلاً حقوق بین‌الملل)" />
+            <input id="profInput" class="field" placeholder="نام استاد روی جلد" />
+          </div>
+
+          <div class="action-grid">
+            <button class="action primary" id="btnMake">
+              <span class="icon">◈</span>
+              <b>ساخت جزوه</b>
+              <small>تبدیل صدا به متن + PDF</small>
+            </button>
+            <button class="action" id="btnTextOnly">
+              <span class="icon">≡</span>
+              <b>فقط متن</b>
+              <small>بدون PDF، سریع‌تر</small>
+            </button>
+            <button class="action" id="btnRebuild">
+              <span class="icon">↻</span>
+              <b>PDF از متن موجود</b>
+              <small>بدون تبدیل دوباره</small>
+            </button>
+          </div>
+
+          <div class="toolbar">
+            <label class="switch">
+              <input type="checkbox" id="refineToggle" checked />
+              <span class="slider"></span>
+              پالایش متن با اولما
+            </label>
+            <select id="langSelect">
+              <option value="fa">فارسی</option>
+              <option value="en">انگلیسی</option>
+              <option value="auto">خودکار</option>
+            </select>
+            <select id="modelSelect" class="model-select"></select>
+            <button class="btn danger tiny" id="btnCancel">توقف</button>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress"><div class="bar" id="progressBar"></div></div>
+            <div class="progress-label" id="progressLabel">۰٪</div>
+          </div>
+          <div class="stage" id="statusLabel">آماده</div>
+
+          <div class="log" id="logBox"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= دانلودر ================= -->
+    <section class="view" id="view-download">
+      <div class="download-grid">
+        <div class="card">
+          <h2>لینک جلسه</h2>
+          <p class="hint">لینک اتاق ادوبی کانکت را بگذارید. اگر لینک خصوصی است، کوکی BREEZESESSION را هم وارد کنید.</p>
+          <input id="dlUrl" class="field" dir="ltr" placeholder="https://connect.example.com/roomId/?session=..." />
+          <input id="dlCookie" class="field" dir="ltr" placeholder="BREEZESESSION (اختیاری)" />
+          <input id="dlTitle" class="field" placeholder="نام فایل (اختیاری)" />
+          <div class="row">
+            <div class="folder small" id="dlFolder">پوشه پیش‌فرض: Downloads</div>
+            <button class="btn tiny ghost" id="dlPick">تغییر پوشه</button>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="dlClean" />
+            <span class="slider"></span>
+            فایل‌های موقت پاک شوند
+          </label>
+          <button class="btn primary wide" id="dlAuto">ساخت خودکار جزوه از لینک</button>
+          <p class="hint">دانلود، تبدیل صدا به متن و ساخت PDF، همه با یک دکمه. جزوه و فایل‌های درس خودکار در پوشه درس (زیر پوشه پایه) ذخیره می‌شوند.</p>
+          <button class="btn wide" id="dlStart">فقط دانلود جلسه</button>
+          <button class="btn danger tiny" id="dlCancel">توقف</button>
+        </div>
+
+        <div class="card">
+          <h2>وضعیت دانلود</h2>
+          <div class="progress-wrap">
+            <div class="progress"><div class="bar" id="dlBar"></div></div>
+            <div class="progress-label" id="dlLabel">۰٪</div>
+          </div>
+          <div class="stage" id="dlStage">آماده</div>
+          <div class="log tall" id="dlLog"></div>
+          <p class="hint">خروجی: بسته ZIP، پوشه باز‌شده، MP3 کامل صدا و اسلایدها. همین MP3 را می‌توانید در تب جزوه تبدیل کنید.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= تنظیمات ================= -->
+    <section class="view" id="view-settings">
+      <div class="cards">
+        <div class="card">
+          <div class="card-title">اولما</div>
+          <div class="card-value" id="ollamaState">خاموش</div>
+          <button class="btn primary" id="btnOllamaStart">روشن کردن اولما</button>
+        </div>
+        <div class="card">
+          <div class="card-title">مدل‌های نصب‌شده</div>
+          <div class="card-value small" id="modelList">—</div>
+        </div>
+        <div class="card">
+          <div class="card-title">موتور تبدیل</div>
+          <div class="card-value small" id="engineState">—</div>
+          <div class="hint">Whisper large-v3، لوکال</div>
+        </div>
+        <div class="card">
+          <div class="card-title">پوشه برنامه</div>
+          <div class="card-value small" id="basePath">—</div>
+          <button class="btn ghost" id="btnOpenBase">باز کردن</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>سرعت</h2>
+        <p class="hint">
+          تبدیل روی کارت گرافیک انجام می‌شود. اگر کارت در دسترس نباشد، برنامه خودکار روی CPU کار می‌کند.
+          شماره مدل اولما برای پالایش متن به کار می‌رود.
+        </p>
+        <div class="log" id="settingsLog"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">ساخته شده با ❤️ برای امیرحسین مرجانی</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

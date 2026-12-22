@@ -1,0 +1,139 @@
+<p align="center">
+  <img src="assets/logo.png" width="140" alt="ADOVE">
+</p>
+
+<h1 align="center">ADOVE — جزوه‌ساز هوشمند کلاس‌های Adobe Connect</h1>
+
+<p align="center">
+تبدیل صدای جلسه کلاس به جزوه مطالعه‌محور HTML و PDF، با دو بک‌اند قابل انتخاب:
+<b>وب دیپ‌سیک بدون کلید API</b> (سبک KeylessAgent) یا <b>مدل محلی Ollama</b>.
+</p>
+
+---
+
+## ✨ چه کاری می‌کند
+
+1. **دانلود صوت** جلسه Adobe Connect (`vcd` یا `AdobeConnectDownloader`).
+2. **رونویسی فارسی** با `faster-whisper` و مدل محلی `large-v3` (روی GPU سریع است).
+3. **تصحیح املایی** با دیکشنری دستی قطعی + اختیاری `auto-spello-fa` و Rishe.
+4. **ساخت جزوه** با یکی از دو بک‌اند:
+   - `keyless`: متن و پرامپت حقوقی به چت وب دیپ‌سیک می‌رود؛ HTML برمی‌گردد؛ همان HTML به PDF تبدیل می‌شود.
+   - `ollama`: مدل محلی `qwen3.5:4b` متن را به JSON ساختاریافته تبدیل می‌کند و قالب ADOVE با کاور، فهرست، واژه‌نامه و پرسش‌وپاسخ PDF را می‌سازد.
+   - `auto` (پیش‌فرض): اول `keyless`؛ اگر در دسترس نبود، `ollama`.
+5. **PDF نهایی** با `weasyprint` (A4، RTL، فونت وزیر، فهرست با شماره صفحه).
+
+## 🚀 اجرا
+
+```bash
+# اجرای کامل با بک‌اند پیش‌فرض (auto)
+python main.py --url "https://vadavc48.ec.iau.ir/..." --title "حقوق جزا جلسه ۱" --course "حقوق جزا"
+
+# فقط وب دیپ‌سیک
+python main.py --url "..." --title "..." --backend keyless
+
+# فقط مدل محلی
+python main.py --url "..." --title "..." --backend ollama --model qwen3.5:4b
+
+# از متن پاک موجود (بدون صدا)
+python main.py --skip-download --skip-transcribe --clean "output/clean/جلسه.txt" --title "جلسه ۱" --course "حقوق بین‌الملل"
+```
+
+### بک‌اند وب دیپ‌سیک (بدون کلید API)
+
+ADOVE مثل KeylessAgent به جای API، از **نشست وب دیپ‌سیک شما در یک پروفایل اختصاصی Chrome** استفاده می‌کند:
+
+1. یک بار Chrome را با پروفایل KeylessAgent باز کنید:
+   `%LOCALAPPDATA%\KeylessAgent\chrome-profile` (یا مسیر `keyless.profile_dir` در `config.yaml`).
+2. در همان پنجره وارد `https://chat.deepseek.com` شوید. ورود ذخیره می‌ماند.
+3. اجرا کنید. ADOVE خودش Chrome را با همان پروفایل و پورت دیباگ باز می‌کند، پرامپت را در چت تازه می‌فرستد، پاسخ را می‌خواند و HTML را به PDF تبدیل می‌کند.
+
+> ⚠️ این کار رابط وب را خودکار می‌کند؛ ممکن است با شرایط استفاده دیپ‌سیک سازگار نباشد و حساب شما محدود شود. با مسئولیت خودتان استفاده کنید. اگر یک تغییر در سایت دیپ‌سیک باعث خطا شد، به بک‌اند محلی سوییچ کنید: `--backend ollama`.
+
+پرامپت حقوقی در `prompts/legal_notes_fa.txt` است و قابل ویرایش است.
+
+### بک‌اند محلی (Ollama)
+
+- مدل پیش‌فرض: `qwen3.5:4b`
+- `think: False`، `format: json`، `keep_alive: 30m`، `num_ctx: 16384`، `num_batch: 512`
+- کش پاسخ روی دیسک (`output/cache`) با هش پرامپت؛ اجرای دوباره همان قطعه فوری است.
+
+## 📦 نصب
+
+```bat
+setup.bat
+.venv\Scripts\activate
+```
+
+```bash
+./setup.sh
+source .venv/bin/activate
+```
+
+پیش‌نیازها: پایتون ۳٫۱۰+، `ollama` با مدل `qwen3.5:4b` (برای بک‌اند محلی)، Chrome (برای بک‌اند وب)، فونت فارسی (وزیر/Vazirmatn)، و یک ابزار دانلود صوت در PATH.
+
+## 🗂️ ساختار
+
+| مسیر | کار |
+|---|---|
+| `main.py` | اجرای مرحله‌به‌مرحله خط لوله |
+| `downloader.py` | دانلود صوت Adobe Connect |
+| `transcriber.py` | رونویسی با faster-whisper و ادامه رونویسی ناقص |
+| `spellfix.py` | اصلاح دستی/آوایی متن |
+| `manual_fixes.py` | ۱۷۸ اصلاح قطعی فارسی |
+| `structurer.py` | ساختاردهی JSON با Ollama + اعتبارسنجی + تقسیم بخش بلند |
+| `deepseek_web.py` | پل وب دیپ‌سیک با Chrome DevTools Protocol (بدون کلید API) |
+| `webnotes.py` | قطعه‌بندی متن، فرستادن به وب دیپ‌سیک، یکی‌کردن HTML |
+| `pdfmaker.py` | ساخت HTML/PDF، فونت محلی، لوگو، کش SHA1 |
+| `templates/notes.html` | قالب RTL جزوه |
+| `prompts/legal_notes_fa.txt` | پرامپت تخصصی جزوه حقوقی |
+| `config.yaml` | بک‌اند، مسیرها، مدل‌ها |
+| `output/` | خروجی هر مرحله و گزارش‌ها (`output/logs/`) |
+
+
+## 🖥️ اپ دسکتاپ (Electron)
+
+پوشه `desktop/` نسخه دسکتاپ ADOVE است (Electron + رابط فارسی راست‌به‌چپ):
+
+- تب **جزوه**: انتخاب پوشه، فهرست فایل‌های صوتی، ساخت جزوه یا فقط متن، یا ساخت PDF از متن موجود
+- تب **دانلودر**: لینک Adobe Connect، کوکی BREEZESESSION اختیاری، دانلود یا ساخت خودکار جزوه
+- تب **تنظیمات**: روشن‌کردن Ollama، فهرست مدل‌ها، وضعیت موتور Whisper
+
+اجرای نسخه دسکتاپ از منبع:
+
+```bash
+cd desktop
+npm install electron --save-dev
+npx electron .
+```
+
+> اسکریپت‌های پایتون نسخه دسکتاپ در پوشه `tools/` کنار پوشه برنامه (یا مسیر `--base`) هستند و از `python` سیستم استفاده می‌شود (`ADOVE_PYTHON` هم پشتیبانی می‌شود).
+
+## ⚙️ تنظیمات مهم `config.yaml`
+
+- `backend`: `auto` | `keyless` | `ollama`
+- `keyless.profile_dir`: پروفایل Chrome (خالی = پروفایل KeylessAgent)
+- `keyless.debug_port`: پیش‌فرض `9222`
+- `keyless.reply_timeout`: سقف انتظار پاسخ (ثانیه)
+- `deepseek.chunk_chars`: اندازه هر قطعه متن برای وب دیپ‌سیک
+- `deepseek.prompt_file`: مسیر پرامپت حقوقی
+- `ollama.chunk_chars`: اندازه هر قطعه برای مدل محلی
+- `ollama.cache`: استفاده از کش پاسخ
+
+## 🧪 تست
+
+```bash
+# تست کامل با مدل محلی روی متن نمونه
+python test_pipeline.py --backend ollama
+
+# تست بک‌اند وب دیپ‌سیک روی متن نمونه
+python test_pipeline.py --backend keyless --title "تست وب"
+```
+
+## 🔒 محرمانگی
+
+- در بک‌اند `ollama` همه‌چیز روی کامپیوتر شما می‌ماند؛ هیچ درخواست اینترنتی به سرویس بیرونی نمی‌رود.
+- در بک‌اند `keyless` متن جلسه به حساب دیپ‌سیک شما در چت وب فرستاده می‌شود.
+
+## 📄 مجوز
+
+MIT © MRAVLM — `LICENSE`

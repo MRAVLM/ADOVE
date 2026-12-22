@@ -1,0 +1,105 @@
+# تنظیمات خط لوله ساخت جزوه از کلاس Adobe Connect.
+# همه‌چیز محلی است. بک‌اند وب دیپ‌سیک هم بدون کلید API و با پروفایل Chrome
+# که KeylessAgent ساخته کار می‌کند.
+
+# بک‌اند ساخت جزوه:
+#   auto    = اول وب دیپ‌سیک (سبک KeylessAgent)، اگر نشد مدل محلی Ollama
+#   keyless = فقط وب دیپ‌سیک
+#   ollama  = فقط مدل محلی
+backend: auto
+
+# پوشه‌های خروجی هر مرحله (نسبت به پوشه adove_cli).
+paths:
+  audio: output/audio
+  raw: output/raw
+  clean: output/clean
+  structured: output/structured
+  html: output/html
+  pdf: output/pdf
+  cache: output/cache
+
+# مدل رونویسی گفتار به متن (faster-whisper). مدل محلی روی دیسک است؛ دانلود لازم نیست.
+whisper:
+  model: large-v3
+  model_path: ../faster-whisper-large-v3
+  language: fa
+  compute_type_cpu: int8
+  compute_type_gpu: float16
+  beam_size: 1
+  vad_filter: true
+  vad_min_silence_ms: 500
+
+# مدل محلی ساختاردهی (Ollama). keep_alive مدل را در حافظه نگه می‌دارد.
+ollama:
+  model: qwen3.5:4b
+  base_url: http://127.0.0.1:11434
+  temperature: 0.2
+  num_ctx: 16384
+  num_predict: 4096
+  num_batch: 512
+  timeout: 900
+  chunk_chars: 5000
+  keep_alive: 30m
+  # کش پاسخ روی دیسک با هش پرامپت؛ اجرای دوباره همان قطعه فوری است.
+  cache: true
+
+# پل وب دیپ‌سیک (بدون کلید API، با Chrome DevTools Protocol).
+# profile_dir خالی یعنی پروفایل KeylessAgent:
+#   %LOCALAPPDATA%\KeylessAgent\chrome-profile
+# یک بار در آن Chrome وارد https://chat.deepseek.com شوید؛ ورود ذخیره می‌ماند.
+keyless:
+  chrome_path: ''
+  profile_dir: ''
+  debug_port: 9222
+  reply_timeout: 1200
+  poll_seconds: 2
+  quiet_seconds: 6
+  connect_timeout: 60
+
+# تنظیمات بک‌اند وب دیپ‌سیک.
+deepseek:
+  prompt_file: prompts/legal_notes_fa.txt
+  chunk_chars: 6000
+
+# ابزار دانلود صوت از Adobe Connect. tool=auto یعنی اول vcd، بعد دانلودر.
+download:
+  tool: auto
+  audio_only: true
+  vcd_command: vcd
+  acd_command: AdobeConnectDownloader
+
+# تصحیح املا. دیکشنری دستی در manual_fixes است و پیش از auto-spello-fa اجرا می‌شود.
+# اصلاح‌های کد (manual_fixes.py) هم خوانده می‌شوند و این بخش روی آن‌ها سوار می‌شود.
+spellfix:
+  use_spello: true
+  use_rishe: true
+  manual_fixes:
+    حقوینالملل: حقوق بین‌الملل
+    مهشید: می‌شود
+    والانتیز: ولنتیر
+    گروتیوس: گروسیوس
+    زندان: ژان بدن
+    جنگ‌های سلیبی: جنگ‌های صلیبی
+    لا اکراه فقیه: لا اکراه فی الدین
+    پیمان نعلین: پیمان نارام‌سین
+    جنگ‌های فریبی: جنگ‌های صلیبی
+    کلک حق: کلاس حقوق
+    برهان نباشه: فراهم نباشه
+    خانه عباسی: خانم عباسی
+    دکتر محمد رضا استاد: دکتر محمدرضا ضیایی بیگدلی
+    دکتر زیانی بیگدلی: دکتر ضیایی بیگدلی
+    دکتر محمد رزا زیانی بیگدلی: دکتر محمدرضا ضیایی بیگدلی
+    محمد ازا زیرایی بیگدلی: محمدرضا ضیایی بیگدلی
+    کنفرانس های سلح لاهه: کنفرانس‌های صلح لاهه
+    سلح لاه: صلح لاهه
+    سلام و عرض عدب: سلام و عرض ادب
+    حقوق بین‌الملت: حقوق بین‌الملل
+    کنجری وین: کنگره وین
+    قرون وستا: قرون وسطی
+
+# ساخت PDF. اگر font_path خالی باشد، فونت فارسی سیستم پیدا می‌شود.
+pdf:
+  font_path: ''
+  template: templates/notes.html
+  page_size: A4
+  margins: 18mm 16mm 20mm 16mm

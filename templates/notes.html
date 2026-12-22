@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>%%TITLE%%</title>
+<style>
+@font-face { font-family: "Vazir"; src: url("%%FONT%%"); }
+@page { size: A4; margin: 18mm 16mm 20mm 16mm;
+  @bottom-center { content: "صفحه " counter(page) " از " counter(pages); font-family: "Vazir"; font-size: 9pt; color: #64748b; } }
+* { box-sizing: border-box; }
+body { font-family: "Vazir", sans-serif; color: #1e293b; font-size: 11pt; line-height: 1.9; margin: 0; }
+h1, h2, h3 { color: #0f3b57; margin: 0 0 8px; }
+.cover { height: 255mm; background: #0f3b57; color: #fff; border-radius: 10px;
+  text-align: center; padding: 28mm 18mm 0; page-break-after: always; }
+.cover .cover-logo { width: 74px; height: 74px; border-radius: 50%; object-fit: contain; background: #fff; padding: 4px; margin-bottom: 12px; }
+.cover h1 { color: #fff; font-size: 26pt; }
+.cover .meta { color: #cbd5e1; margin-top: 12px; font-size: 11pt; }
+/* کاور: آمار جلسه و نکته‌های کلیدی/تکلیف روی پس‌زمینه تیره خوانا می‌ماند. */
+.cover-stats { margin: 18px auto 4px; text-align: center; max-width: 160mm; }
+.cover .stat { display: inline-block; vertical-align: top; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 8px 12px; margin: 3px; min-width: 86px; }
+.cover .stat-label { display: block; color: #cbd5e1; font-size: 9pt; }
+.cover .stat-value { display: block; color: #fff; font-size: 13pt; font-weight: bold; }
+.cover-points, .cover-homework { text-align: right; background: rgba(255,255,255,.06); border-right: 4px solid #f59e0b; border-radius: 8px; padding: 10px 14px; margin: 12px auto 0; max-width: 150mm; }
+.cover-points ul, .cover-homework ul { margin: 0; padding-inline-start: 18px; }
+.cover h2 { color: #fbbf24; font-size: 12pt; }
+.cover-points li, .cover-homework li { color: #e2e8f0; margin: 2px 0; margin-inline-start: 4px; }
+.toc { page-break-inside: avoid; page-break-after: always; }
+.toc h2 { border-bottom: 2px solid #0f3b57; padding-bottom: 6px; }
+.toc ol { padding-inline-start: 20px; }
+.toc li { margin: 6px 0; }
+.toc a { color: #1e293b; text-decoration: none; }
+/* اصلاح: شماره صفحه هر بخش در فهرست با target-counter از خود PDF خوانده می‌شود. */
+.toc a::after { content: leader('.') " " target-counter(attr(href), page); color: #64748b; }
+.section { page-break-inside: avoid; margin-bottom: 14px; }
+.section h2 { font-size: 14pt; border-inline-start: 5px solid #f59e0b; padding-inline-start: 8px; }
+ul.points { margin: 4px 0 10px; padding-inline-start: 20px; }
+ul.points li { margin: 3px 0; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; }
+th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: right; }
+th { background: #e2ecf3; }
+.box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin: 10px 0; background: #f8fafc; }
+.qa .pair { margin-bottom: 8px; }
+.qa .q { font-weight: bold; color: #0f3b57; }
+.notice { border-inline-start: 4px solid #dc2626; background: #fef2f2; }
+.small { color: #64748b; font-size: 9.5pt; }
+/* واژه‌نامه: جدول ساده، ستون فارسی اول و ستون لاتین دوم (لاتین چپ‌چین می‌ماند). */
+.terms table td:last-child { direction: ltr; text-align: left; font-family: sans-serif; }
+</style>
+</head>
+<body>
+%%BODY%%
+</body>
+</html>
