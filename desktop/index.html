@@ -13,12 +13,15 @@
   <header class="topbar">
     <div class="brand">
       <img class="logo-img" src="logo.png" alt="ADOVE" />
-      <div class="sub">دانلود جلسه و ساخت جزوه — ADOVE</div>
+      <div>
+        <div class="brand-name">ADOVE</div>
+        <div class="sub">دانلود جلسه و ساخت جزوه</div>
+      </div>
     </div>
     <nav class="tabs">
-      <button class="tab active" data-tab="notes">جزوه</button>
-      <button class="tab" data-tab="download">دانلودر</button>
-      <button class="tab" data-tab="settings">تنظیمات</button>
+      <button class="tab active" data-tab="notes" title="Ctrl+1">جزوه</button>
+      <button class="tab" data-tab="download" title="Ctrl+2">دانلودر</button>
+      <button class="tab" data-tab="settings" title="Ctrl+3">تنظیمات</button>
     </nav>
     <div class="status-pill"><span class="dot" id="ollamaDot"></span><span id="ollamaPill">اولما</span></div>
   </header>
@@ -70,24 +73,34 @@
           </div>
 
           <div class="toolbar">
-            <label class="switch">
+            <label class="switch" title="فقط برای بک‌اند مدل محلی به کار می‌رود">
               <input type="checkbox" id="refineToggle" checked />
               <span class="slider"></span>
-              پالایش متن با اولما
+              پالایش با اولما
             </label>
-            <select id="langSelect">
-              <option value="fa">فارسی</option>
-              <option value="en">انگلیسی</option>
-              <option value="auto">خودکار</option>
-            </select>
-            <select id="backendSelect" title="بک‌اند ساخت جزوه">
-              <option value="keyless">وب دیپ‌سیک (بدون کلید)</option>
-              <option value="ollama">مدل محلی Ollama</option>
-              <option value="auto">خودکار</option>
-            </select>
-            <select id="modelSelect" class="model-select"></select>
+            <label class="select-wrap">
+              <span>زبان</span>
+              <select id="langSelect">
+                <option value="fa">فارسی</option>
+                <option value="en">انگلیسی</option>
+                <option value="auto">خودکار</option>
+              </select>
+            </label>
+            <label class="select-wrap">
+              <span>بک‌اند ساخت جزوه</span>
+              <select id="backendSelect" title="بک‌اند ساخت جزوه">
+                <option value="keyless">وب دیپ‌سیک (بدون کلید)</option>
+                <option value="ollama">مدل محلی Ollama</option>
+                <option value="auto">خودکار</option>
+              </select>
+            </label>
+            <label class="select-wrap">
+              <span>مدل محلی</span>
+              <select id="modelSelect" class="model-select"></select>
+            </label>
             <button class="btn danger tiny" id="btnCancel">توقف</button>
           </div>
+          <p class="hint">خروجی نهایی HTML و PDF در پوشه درس و روی دسکتاپ ذخیره می‌شود.</p>
 
           <div class="progress-wrap">
             <div class="progress"><div class="bar" id="progressBar"></div></div>

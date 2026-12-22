@@ -368,6 +368,16 @@ function wireEvents() {
     if (data && data.course) log(`درس: ${data.course} — استاد: ${data.professor || 'نامشخص'}`);
   });
 
+  // میان‌بر صفحه‌کلید: Ctrl+1 جزوه، Ctrl+2 دانلودر، Ctrl+3 تنظیمات
+  document.addEventListener('keydown', (event) => {
+    if (!event.ctrlKey || event.altKey) return;
+    const target = { '1': 'notes', '2': 'download', '3': 'settings' }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    const tab = document.querySelector(`.tab[data-tab="${target}"]`);
+    if (tab) tab.click();
+  });
+
   window.adove.onDone(({ jobId, code }) => {
     if (String(jobId).startsWith('dl')) {
       setDlProgress(code === 0 ? 100 : 0, code === 0 ? 'دانلود تمام شد' : 'دانلود با خطا تمام شد');
