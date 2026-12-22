@@ -238,7 +238,8 @@ def inject_local_font(document: str, config: dict) -> str:
     return style + document
 
 
-def _render_pdf(document: str, title: str, config: dict) -> tuple[Path, Path]:
+def _render_pdf(document: str, title: str, config: dict,
+                saved_document: str | None = None) -> tuple[Path, Path]:
     """سند HTML آماده را ذخیره و به PDF تبدیل می‌کند (با کش SHA1)."""
     stem = safe_name(title)
     html_dir = out_dir(config, "html")
@@ -250,11 +251,12 @@ def _render_pdf(document: str, title: str, config: dict) -> tuple[Path, Path]:
     # هش روی کل سند است؛ تغییر هر بخش، عنوان، فونت یا قالب آن را عوض می‌کند.
     digest = hashlib.sha1(document.encode("utf-8")).hexdigest()
     sidecar = pdf_path.with_suffix(".sha1")
+    saved = saved_document if saved_document is not None else document
     if pdf_path.exists() and sidecar.exists() and sidecar.read_text(encoding="utf-8").strip() == digest:
         log.info("PDF تغییری نکرده است؛ دوباره ساخته نشد: %s", pdf_path.name)
-        html_path.write_text(document, encoding="utf-8")
+        html_path.write_text(saved, encoding="utf-8")
         return html_path, pdf_path
-    html_path.write_text(document, encoding="utf-8")
+    html_path.write_text(saved, encoding="utf-8")
     log.info("HTML ذخیره شد: %s", html_path.name)
 
     try:
@@ -291,8 +293,10 @@ def make_pdf_from_html(document: str, title: str, config: dict,
     if "<html" not in document.lower():
         document = ('<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8">'
                     f'<title>{_esc(title)}</title></head><body>{document}</body></html>')
-    document = sanitize_html(inject_local_font(document, config))
-    return _render_pdf(document, title, config)
+    # HTML مدل عیناً ذخیره می‌شود (همان چیزی که مدل ساخته)؛ فقط نسخه رندر PDF
+    # فونت محلی و اصلاح جدول می‌گیرد تا بدون اینترنت درست دربیاید.
+    render_doc = sanitize_html(inject_local_font(document, config))
+    return _render_pdf(render_doc, title, config, saved_document=document)
 
 
 def load_json(path: Path) -> dict:

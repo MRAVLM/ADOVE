@@ -99,6 +99,29 @@ JS_FILL = r"""
 })
 """
 
+JS_SEND = r"""
+(() => {
+  const sels = [
+    'div:has(> input[type="file"]) ~ div [role="button"].ds-button--filled',
+    'div:has(> input[type="file"]) ~ * [role="button"].ds-button--primary',
+    '[role="button"].ds-button--primary.ds-button--filled',
+    '[role="button"].ds-button--filled.ds-button--circle',
+    'button[type="submit"]'
+  ];
+  for (const s of sels) {
+    let els = [];
+    try { els = [...document.querySelectorAll(s)]; } catch (e) { continue; }
+    for (const el of els.reverse()) {
+      const disabled = el.disabled || el.getAttribute("aria-disabled") === "true" ||
+        /ds-button--disabled/.test(el.className || "");
+      const r = el.getBoundingClientRect();
+      if (!disabled && r.width > 0 && r.height > 0) { el.click(); return "clicked"; }
+    }
+  }
+  return "none";
+})()
+"""
+
 JS_READ = r"""
 (() => {
   const sels = [".ds-markdown.ds-assistant-message-main-content", ".ds-message .ds-markdown"];
@@ -300,7 +323,22 @@ class DeepSeekWeb:
         return answer.startswith("ok:")
 
     def _press_enter(self) -> None:
-        """کلید Enter را در کادر متن فشار می‌دهد."""
+        """دکمه ارسال را می‌زند؛ اگر نبود، Enter را در کادر متن فشار می‌دهد.
+
+        اول پنجره به جلو می‌آید و دکمه ارسال با JS کلیک می‌شود (مطمئن‌تر از
+        کلید صفحه‌کلید وقتی پنجره پشت پنجره‌های دیگر است). اگر دکمه‌ای پیدا
+        نشد، Enter با CDP فرستاده می‌شود."""
+        try:
+            self._call("Page.bringToFront")
+        except Exception:
+            pass
+        clicked = self._evaluate(JS_SEND)
+        if clicked == "clicked":
+            return
+        try:
+            self._evaluate('(() => { const ta = document.querySelector("textarea"); if (ta) ta.focus(); })()')
+        except Exception:
+            pass
         base = {"key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13,
                 "nativeVirtualKeyCode": 13}
         self._call("Input.dispatchKeyEvent", {"type": "rawKeyDown", **base})
@@ -313,6 +351,11 @@ class DeepSeekWeb:
         last_len = -1
         stable_since = 0.0
         resend_done = False
+        nudge = 0.0
+        try:
+            self._call("Page.bringToFront")
+        except Exception:
+            pass
         while time.time() < deadline:
             time.sleep(self.poll)
             state = self._state()
@@ -323,10 +366,20 @@ class DeepSeekWeb:
             length = int(state.get("len", 0))
             tail = str(state.get("tail") or "")
             if length == 0:
-                # اگر Enter اثر نکرد و متن هنوز در کادر است، یک بار دوباره بفرست.
-                if (not resend_done and time.time() - started > 20
+                # دیپ‌سیک پیام‌ها را مجازی رندر می‌کند؛ اگر تب فعال نباشد متن در DOM
+                # نمی‌آید. هر چند ثانیه صفحه را به جلو می‌آوریم و یک رندر سبک می‌گیریم.
+                if (int(state.get("taVal", 0) or 0) == 0 and time.time() - nudge > 8):
+                    nudge = time.time()
+                    try:
+                        self._call("Page.bringToFront")
+                        self._call("Page.captureScreenshot", {"format": "jpeg", "quality": 10})
+                    except Exception:
+                        pass
+                # اگر ارسال اثر نکرد و متن هنوز در کادر است، یک بار دوباره بفرست.
+                if (not resend_done and time.time() - started > 8
                         and int(state.get("taVal", 0) or 0) > 0):
                     resend_done = True
+                    log.warning("ارسال اول انجام نشد؛ دوباره ارسال می‌شود.")
                     self._fill(self._pending)
                     self._press_enter()
                     started = time.time()

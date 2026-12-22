@@ -56,9 +56,11 @@ def run(args: argparse.Namespace) -> int:
 
     # خروجی تست جدا می‌ماند تا خروجی واقعی کاربر خراب نشود.
     base = Path(__file__).resolve().parent / "output" / "test"
-    for key in ("audio", "raw", "clean", "structured", "html", "pdf"):
+    for key in ("audio", "raw", "clean", "structured", "html", "pdf", "cache"):
         config["paths"][key] = str(base / key)
     config["paths"]["logs"] = str(base / "logs")
+    # تست چیزی روی دسکتاپ ذخیره نمی‌کند.
+    config["paths"]["final_dir"] = "none"
 
     title = args.title
     segments: list[dict]
@@ -75,20 +77,16 @@ def run(args: argparse.Namespace) -> int:
         segments = sample_segments()
         log.info("تست با متن نمونه داخلی اجرا می‌شود.")
 
-    in_words = sum(_wc(s.get("text", "")) for s in segments)
-    clean_path, segments = spellfix.spellfix(segments, config, title)
-    _report("spellfix", config, title, input_words=in_words,
-            output_words=sum(_wc(s.get("text", "")) for s in segments),
-            output_path=clean_path, sections=len(segments))
-
-    # بک‌اند وب دیپ‌سیک (بدون کلید API): پرامپت حقوقی و متن به چت وب می‌رود
-    # و HTML برگشتی مستقیم به PDF تبدیل می‌شود.
+    # بک‌اند وب دیپ‌سیک (بدون کلید API): متن خام کامل و بدون اصلاح + پرامپت کاربر
+    # به چت وب می‌رود و HTML برگشتی عیناً ذخیره و به PDF تبدیل می‌شود.
     backend = (args.backend or "ollama").lower()
     if backend == "keyless":
         import webnotes
 
-        html_file, html_doc = webnotes.build_notes(clean_path, config, title)
-        _report("structure", config, title, input_words=_wc(clean_path.read_text(encoding="utf-8")),
+        raw_text = "\n".join(f"[{float(s.get('start') or 0):.1f}] {s.get('text', '')}"
+                             for s in segments)
+        html_file, html_doc = webnotes.build_notes(raw_text, config, title)
+        _report("structure", config, title, input_words=_wc(raw_text),
                 output_words=_wc(html_doc), output_path=html_file, note="بک‌اند وب دیپ‌سیک")
         html_path, pdf_path = pdfmaker.make_pdf_from_html(html_doc, title, config, {
             "build_date": "2026-12-12",
@@ -97,6 +95,12 @@ def run(args: argparse.Namespace) -> int:
         log.info("HTML: %s", html_path)
         log.info("PDF: %s", pdf_path)
         return 0
+
+    in_words = sum(_wc(s.get("text", "")) for s in segments)
+    clean_path, segments = spellfix.spellfix(segments, config, title)
+    _report("spellfix", config, title, input_words=in_words,
+            output_words=sum(_wc(s.get("text", "")) for s in segments),
+            output_path=clean_path, sections=len(segments))
 
     data_path = structurer.structure(clean_path, config, title)
     data = pdfmaker.load_json(data_path)

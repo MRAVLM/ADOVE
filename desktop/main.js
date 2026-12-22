@@ -8,6 +8,8 @@ const { spawn } = require('child_process');
 // ---------- مسیر پروژه ----------
 function resolveBase() {
   const candidates = [
+    path.resolve(__dirname, '..'),
+    path.resolve(__dirname, '..', '..'),
     path.resolve(__dirname, '..', '..', '..'),
     process.cwd()
   ];
@@ -20,7 +22,8 @@ function resolveBase() {
   } catch { /* ignore */ }
 
   for (const base of candidates) {
-    if (fs.existsSync(path.join(base, 'tools', 'adove_transcribe.py'))) return base;
+    if (fs.existsSync(path.join(base, 'adove_cli', 'app_job.py')) ||
+        fs.existsSync(path.join(base, 'tools', 'adove_transcribe.py'))) return base;
   }
   return candidates[0];
 }
@@ -46,7 +49,7 @@ function createWindow() {
     backgroundColor: '#08101e',
     title: 'ADOVE',
     autoHideMenuBar: true,
-    icon: path.join(__dirname, 'logo.png'),
+    icon: path.join(BASE, 'src', 'AdobeConnectDownloader', 'adoveh.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -98,7 +101,6 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   running.forEach((proc) => { try { proc.kill(); } catch { /* ignore */ } });
-  if (ollamaProc) { try { ollamaProc.kill(); } catch { /* ignore */ } ollamaProc = null; }
   app.quit();
 });
 
@@ -198,35 +200,36 @@ function runPython(script, args, jobId, extraEnv) {
   });
 }
 
+// خط لوله جدید: adove_cli/app_job.py (بک‌اند وب دیپ‌سیک یا مدل محلی)
 ipcMain.handle('job:transcribe', async (_event, options) => {
-  const script = path.join(BASE, 'tools', 'adove_transcribe.py');
-  const args = ['--input', options.file, '--out', options.out || path.dirname(options.file),
-    '--lang', options.lang || 'fa'];
+  const script = path.join(BASE, 'adove_cli', 'app_job.py');
+  const args = ['notes', '--audio', options.file, '--out', options.out || path.dirname(options.file),
+    '--lang', options.lang || 'fa', '--backend', options.backend || 'keyless'];
   if (options.title) args.push('--title', options.title);
   if (options.course) args.push('--course', options.course);
   if (options.professor) args.push('--professor', options.professor);
-  if (!options.pdf) args.push('--no-pdf');
+  if (options.model) args.push('--model', options.model);
+  if (!options.pdf) args.push('--text-only');
   return runPython(script, args, options.jobId, { ADOVE_THREADS: String(options.threads || 0) });
 });
 
 ipcMain.handle('job:rebuild', async (_event, options) => {
-  const script = path.join(BASE, 'tools', 'adove_notes.py');
-  const args = ['--segments', options.segments, '--out', options.out || path.dirname(options.segments)];
+  const script = path.join(BASE, 'adove_cli', 'app_job.py');
+  const args = ['notes', '--segments', options.segments,
+    '--out', options.out || path.dirname(options.segments),
+    '--backend', options.backend || 'keyless'];
   if (options.title) args.push('--title', options.title);
   if (options.course) args.push('--course', options.course);
   if (options.professor) args.push('--professor', options.professor);
-  if (options.refine) {
-    args.push('--refine');
-    if (options.model) args.push('--model', options.model);
-  }
+  if (options.model) args.push('--model', options.model);
   return runPython(script, args, options.jobId);
 });
 
 // ---------- دانلودر ----------
 ipcMain.handle('pipe:start', async (_event, options) => {
-  const script = path.join(BASE, 'tools', 'adove_pipeline.py');
-  const args = ['--url', options.url];
-  if (options.base) args.push('--base', options.base);
+  const script = path.join(BASE, 'adove_cli', 'app_job.py');
+  const args = ['pipeline', '--url', options.url, '--backend', options.backend || 'keyless'];
+  if (options.base) args.push('--out', options.base);
   if (options.title) args.push('--title', options.title);
   if (options.cookie) args.push('--cookie', options.cookie);
   if (options.course) args.push('--course', options.course);

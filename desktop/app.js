@@ -14,6 +14,7 @@ const state = {
   selected: null,
   jobId: null,
   model: localStorage.getItem('adove.model') || '',
+  backend: localStorage.getItem('adove.backend') || 'keyless',
   busy: false
 };
 
@@ -137,8 +138,9 @@ async function startJob(mode) {
   if (!file) return;
 
   const refine = $('refineToggle').checked;
-  if (refine && !state.model) {
-    log('برای پالایش، اول اولما را در تب تنظیمات روشن کنید.');
+  // بک‌اند وب دیپ‌سیک به مدل محلی نیاز ندارد؛ فقط حالت محلی مدل می‌خواهد.
+  if (state.backend === 'ollama' && refine && !state.model) {
+    log('برای بک‌اند محلی، اول اولما را در تب تنظیمات روشن کنید.');
     return;
   }
 
@@ -159,7 +161,7 @@ async function startJob(mode) {
     await window.adove.rebuild({
       jobId, segments: file.path.replace(/\.[^.]+$/, '.segments.json'),
       out: courseFolder, title: file.name.replace(/\.[^.]+$/, ''),
-      refine, model: state.model, course, professor
+      refine, model: state.model, course, professor, backend: state.backend
     });
   } else {
     setProgress(0, mode === 'text' ? 'شروع تبدیل به متن…' : 'شروع ساخت جزوه…');
@@ -167,7 +169,8 @@ async function startJob(mode) {
     if (refine) log('بعد از تبدیل، متن با مدل لوکال پالایش می‌شود.');
     await window.adove.transcribe({
       jobId, file: file.path, out: courseFolder, lang: $('langSelect').value,
-      pdf: mode !== 'text', title: file.name.replace(/\.[^.]+$/, ''), course, professor
+      pdf: mode !== 'text', title: file.name.replace(/\.[^.]+$/, ''), course, professor,
+      backend: state.backend, model: state.model
     });
   }
 
@@ -198,7 +201,8 @@ async function startPipeline() {
     cookie: $('dlCookie').value.trim() || undefined,
     course: $('courseInput').value.trim() || undefined,
     professor: $('profInput').value.trim() || undefined,
-    model: state.model || undefined
+    model: state.model || undefined,
+    backend: state.backend
   });
 
   $('dlAuto').disabled = false;
@@ -327,6 +331,12 @@ function wireEvents() {
   $('modelSelect').addEventListener('change', (event) => {
     state.model = event.target.value;
     localStorage.setItem('adove.model', state.model);
+  });
+
+  $('backendSelect').value = state.backend;
+  $('backendSelect').addEventListener('change', (event) => {
+    state.backend = event.target.value;
+    localStorage.setItem('adove.backend', state.backend);
   });
 
   $('btnOpenBase').addEventListener('click', async () => {

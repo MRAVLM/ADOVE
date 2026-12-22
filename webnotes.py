@@ -1,8 +1,8 @@
 """ساخت جزوه HTML با بک‌اند وب دیپ‌سیک (بدون کلید API).
 
-متن پاک به قطعه‌های کوچک‌تر تقسیم می‌شود، هر قطعه با پرامپت حقوقی به چت وب
-دیپ‌سیک فرستاده می‌شود، HTML برگشتی هر قطعه جمع می‌شود و یک سند مستقل ساخته
-می‌شود. سپس همان HTML با weasyprint به PDF تبدیل می‌شود.
+متن خام رونویسی (بدون هیچ اصلاح یا پالایش) به همراه پرامپت حقوقی در یک درخواست
+کامل به چت وب دیپ‌سیک فرستاده می‌شود. HTML برگشتی همان‌طور که مدل داده ذخیره
+می‌شود و سپس با weasyprint به PDF تبدیل می‌شود.
 """
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from datetime import datetime
 from pathlib import Path
 
 from deepseek_web import DeepSeekWeb
-from structurer import chunk_text
 from utils import ROOT, out_dir, safe_name
 
 log = logging.getLogger("adove.webnotes")
@@ -27,10 +26,6 @@ MINIMAL_SHELL = (
 )
 
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
-HEAD_RE = re.compile(r"<head[^>]*>(.*?)</head>", re.IGNORECASE | re.DOTALL)
-BODY_RE = re.compile(r"<body[^>]*>(.*?)</body>", re.IGNORECASE | re.DOTALL)
-STYLE_RE = re.compile(r"<style[^>]*>.*?</style>|<link[^>]+rel=[\"']?stylesheet[\"']?[^>]*>",
-                      re.IGNORECASE | re.DOTALL)
 FENCE_RE = re.compile(r"```(?:html|HTML)?\s*(.*?)```", re.DOTALL)
 
 
@@ -51,11 +46,10 @@ def load_prompt(config: dict) -> str:
 
 
 def clean_answer(answer: str) -> str:
-    """بلوک کد HTML را از پاسخ مدل جدا می‌کند."""
+    """بلوک کد HTML را از پاسخ مدل جدا می‌کند (بدون تغییر محتوا)."""
     text = answer.strip()
     blocks = FENCE_RE.findall(text)
     if blocks:
-        # بزرگ‌ترین بلوک کد، خود سند HTML است.
         text = max(blocks, key=len).strip()
     if "<html" not in text.lower():
         start = text.lower().find("<!doctype")
@@ -74,86 +68,35 @@ def _ensure_document(document: str, title: str) -> str:
     return MINIMAL_SHELL.format(title=title, body=document)
 
 
-def _parts(document: str) -> tuple[list[str], str, str]:
-    """استایل‌ها، بدنه و عنوان یک سند HTML را جدا می‌کند."""
-    head_match = HEAD_RE.search(document)
-    head = head_match.group(1) if head_match else ""
-    styles = STYLE_RE.findall(head)
-    title_match = TITLE_RE.search(document)
-    title = title_match.group(1).strip() if title_match else ""
-    body_match = BODY_RE.search(document)
-    body = body_match.group(1) if body_match else document
-    return styles, body, title
-
-
-def _strip_first_h1(body: str) -> str:
-    """عنوان اصلی تکراری قطعه‌های بعدی را حذف می‌کند."""
-    return re.sub(r"<h1[^>]*>.*?</h1>", "", body, count=1, flags=re.IGNORECASE | re.DOTALL)
-
-
-def merge_documents(documents: list[str], title: str) -> str:
-    """سندهای HTML قطعه‌ها را در یک سند مستقل یکی می‌کند."""
-    styles: list[str] = []
-    seen: set[str] = set()
-    bodies: list[str] = []
-    doc_title = title
-    for index, document in enumerate(documents):
-        part_styles, body, part_title = _parts(document)
-        if index == 0 and part_title:
-            doc_title = part_title
-        for style in part_styles:
-            key = style.strip()[:200]
-            if key and key not in seen:
-                seen.add(key)
-                styles.append(style)
-        if index > 0:
-            body = _strip_first_h1(body)
-        bodies.append(body.strip())
-    separator = '\n<div style="page-break-before: always;"></div>\n'
-    head = "<meta charset=\"UTF-8\">\n<title>" + doc_title + "</title>\n" + "\n".join(styles)
-    return ("<!DOCTYPE html>\n<html lang=\"fa\" dir=\"rtl\">\n<head>\n" + head +
-            "\n</head>\n<body>\n" + separator.join(bodies) + "\n</body>\n</html>\n")
-
-
-def build_notes(clean_path: Path, config: dict, title: str) -> tuple[Path, str]:
-    """متن پاک را با وب دیپ‌سیک به HTML جزوه تبدیل می‌کند.
-
-    خروجی: مسیر HTML ذخیره‌شده در output/structured و متن کامل HTML.
-    """
-    text = clean_path.read_text(encoding="utf-8")
-    if not text.strip():
-        raise RuntimeError("متن پاک خالی است؛ ساخت جزوه ممکن نیست.")
-    settings = config.get("deepseek", {}) or {}
-    size = int(settings.get("chunk_chars", 6000))
-    chunks = chunk_text(text, size)
+def build_prompt(config: dict, text: str) -> str:
+    """پرامپت نهایی را می‌سازد: پرامپت کاربر + کل متن خام."""
     prompt = load_prompt(config)
+    return prompt.rstrip() + "\n\n---\n\n## متن پیاده‌سازی کلاس\n\n" + text.strip() + "\n"
+
+
+def build_notes(text: str, config: dict, title: str) -> tuple[Path, str]:
+    """متن خام را کامل و بدون اصلاح به وب دیپ‌سیک می‌فرستد و HTML را برمی‌گرداند.
+
+    خروجی: مسیر HTML ذخیره‌شده در output/structured و متن کامل HTML مدل.
+    """
+    body = str(text or "").strip()
+    if not body:
+        raise RuntimeError("متن خام خالی است؛ ساخت جزوه ممکن نیست.")
+    prompt = build_prompt(config, body)
     bridge = DeepSeekWeb(config)
-    parts: list[str] = []
     started = time.time()
     try:
-        for index, chunk in enumerate(chunks, 1):
-            full_prompt = (
-                prompt.rstrip()
-                + f"\n\n---\n\n## متن پیاده‌سازی کلاس (قطعه {index} از {len(chunks)})\n\n"
-                + chunk
-            )
-            log.info("وب دیپ‌سیک: قطعه %d از %d (%d کاراکتر)", index, len(chunks), len(chunk))
-            try:
-                answer = bridge.ask(full_prompt)
-            except RuntimeError as error:
-                raise RuntimeError(f"قطعه {index}: {error}") from error
-            document = _ensure_document(clean_answer(answer), title)
-            parts.append(document)
-            log.info("قطعه %d: %d کاراکتر HTML در %.1f ثانیه", index, len(document),
-                     time.time() - started)
+        log.info("وب دیپ‌سیک: کل متن (%d کاراکتر) با پرامپت کامل (%d کاراکتر) فرستاده شد.",
+                 len(body), len(prompt))
+        answer = bridge.ask(prompt)
     finally:
         bridge.close()
 
-    merged = merge_documents(parts, title)
+    document = _ensure_document(clean_answer(answer), title)
     out = out_dir(config, "structured")
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     path = out / f"{safe_name(title)}-web-{stamp}.html"
-    path.write_text(merged, encoding="utf-8")
-    log.info("HTML وب ذخیره شد: %s (%d کاراکتر، %.1f ثانیه)", path.name, len(merged),
+    path.write_text(document, encoding="utf-8")
+    log.info("HTML مدل ذخیره شد: %s (%d کاراکتر، %.1f ثانیه)", path.name, len(document),
              time.time() - started)
-    return path, merged
+    return path, document

@@ -3,9 +3,9 @@
 # که KeylessAgent ساخته کار می‌کند.
 
 # بک‌اند ساخت جزوه:
-#   auto    = اول وب دیپ‌سیک (سبک KeylessAgent)، اگر نشد مدل محلی Ollama
-#   keyless = فقط وب دیپ‌سیک
-#   ollama  = فقط مدل محلی
+#   keyless = وب دیپ‌سیک (سبک KeylessAgent): متن خام کامل + پرامپت کاربر، HTML مدل عیناً ذخیره می‌شود
+#   ollama  = مدل محلی Ollama
+#   auto    = اول وب دیپ‌سیک، اگر نشد مدل محلی
 backend: auto
 
 # پوشه‌های خروجی هر مرحله (نسبت به پوشه adove_cli).
@@ -17,6 +17,8 @@ paths:
   html: output/html
   pdf: output/pdf
   cache: output/cache
+  # پوشه نهایی HTML و PDF. خالی یعنی دسکتاپ. none یعنی کپی نشود.
+  final_dir: ''
 
 # مدل رونویسی گفتار به متن (faster-whisper). مدل محلی روی دیسک است؛ دانلود لازم نیست.
 whisper:
@@ -56,10 +58,9 @@ keyless:
   quiet_seconds: 6
   connect_timeout: 60
 
-# تنظیمات بک‌اند وب دیپ‌سیک.
+# تنظیمات بک‌اند وب دیپ‌سیک. کل متن خام یک‌جا با پرامپت کامل فرستاده می‌شود.
 deepseek:
   prompt_file: prompts/legal_notes_fa.txt
-  chunk_chars: 6000
 
 # ابزار دانلود صوت از Adobe Connect. tool=auto یعنی اول vcd، بعد دانلودر.
 download:
