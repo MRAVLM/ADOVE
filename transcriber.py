@@ -37,14 +37,19 @@ def _resolve_model_path(config_path: str) -> str | None:
     return None
 
 
-def _get_model(model_name: str, device: str, compute_type: str, model_path: str | None = None):
+def _get_model(model_name: str, device: str, compute_type: str, model_path: str | None = None,
+               cpu_threads: int = 0):
     """مدل whisper را با کش برمی‌گرداند؛ مسیر محلی مقدم است."""
-    key = (model_path or model_name, device, compute_type)
+    threads = cpu_threads if device == "cpu" else 0
+    key = (model_path or model_name, device, compute_type, threads)
     if key not in _MODEL_CACHE:
         from faster_whisper import WhisperModel
 
-        _MODEL_CACHE[key] = WhisperModel(
-            model_path or model_name, device=device, compute_type=compute_type)
+        options: dict = {"device": device, "compute_type": compute_type}
+        if threads:
+            # بهینه‌سازی: روی CPU همه هسته‌ها استفاده می‌شوند (پیش‌فرض فقط ۴ هسته است).
+            options["cpu_threads"] = threads
+        _MODEL_CACHE[key] = WhisperModel(model_path or model_name, **options)
     return _MODEL_CACHE[key]
 
 
@@ -85,9 +90,13 @@ def transcribe(audio_path: Path, config: dict, title: str) -> tuple[Path, list[d
         compute_type = str(settings["compute_type_gpu"])
     log.info("مدل whisper: %s (%s, %s)", model_path or model_name, device, compute_type)
 
+    cpu_threads = int(settings.get("cpu_threads") or 0)
+    if device == "cpu" and not cpu_threads:
+        cpu_threads = os.cpu_count() or 4
+
     try:
         started = time.time()
-        model = _get_model(model_name, device, compute_type, model_path)
+        model = _get_model(model_name, device, compute_type, model_path, cpu_threads)
     except Exception as error:
         raise RuntimeError(
             "بارگذاری مدل whisper انجام نشد. اتصال اینترنت یا فضای دیسک را بررسی کنید.\n"

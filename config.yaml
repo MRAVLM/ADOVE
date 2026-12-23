@@ -30,6 +30,8 @@ whisper:
   beam_size: 1
   vad_filter: true
   vad_min_silence_ms: 500
+  # صفر یعنی تعداد همه هسته‌های CPU برای حالت بدون GPU.
+  cpu_threads: 0
 
 # مدل محلی ساختاردهی (Ollama). keep_alive مدل را در حافظه نگه می‌دارد.
 ollama:
@@ -54,7 +56,7 @@ keyless:
   profile_dir: ''
   debug_port: 9222
   reply_timeout: 1200
-  poll_seconds: 2
+  poll_seconds: 1
   quiet_seconds: 6
   connect_timeout: 60
 

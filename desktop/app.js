@@ -405,6 +405,5 @@ function wireEvents() {
   if (state.baseFolder) $('folderLabel').textContent = state.baseFolder + ' (پوشه پایه درس‌ها)' + (state.folder ? '' : '');
   if (state.folder) $('folderLabel').textContent = state.folder;
 
-  await refreshOllama();
-  await refreshFiles();
+  await Promise.all([refreshOllama(), refreshFiles()]);
 })();

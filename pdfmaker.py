@@ -217,11 +217,31 @@ def build_html(data: dict, title: str, meta: dict | None = None) -> str:
             .replace("%%BODY%%", body).replace("%%LOGO%%", logo_html))
 
 
+# بهینه‌سازی: لینک‌های اینترنتی CSS و فونت از نسخه رندر حذف می‌شوند.
+# مدل فونت را از CDN می‌خواهد؛ واکشی آن در ساخت PDF 20 ثانیه معطل می‌ماند.
+_REMOTE_LINK_RE = re.compile(r"<link\b[^>]*\bhref\s*=\s*[\"']https?://[^>]*>", re.IGNORECASE)
+_REMOTE_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?[\"']?https?://[^;]+;", re.IGNORECASE)
+_FONT_FACE_RE = re.compile(r"@font-face\s*\{[^}]*\}", re.IGNORECASE)
+
+
+def strip_remote_assets(document: str) -> str:
+    """CSS و فونت اینترنتی را از نسخه رندر PDF حذف می‌کند (فایل ذخیره‌شده دست نمی‌خورد)."""
+    document = _REMOTE_LINK_RE.sub("", document)
+    document = _REMOTE_IMPORT_RE.sub("", document)
+    return _FONT_FACE_RE.sub(
+        lambda m: "" if "http" in m.group(0).lower() else m.group(0), document)
+
+
 def inject_local_font(document: str, config: dict) -> str:
     """فونت فارسی محلی را به HTML مدل تزریق می‌کند.
 
     پرامپت مدل وب فونت Vazirmatn را از CDN می‌خواهد؛ برای اینکه PDF بدون
-    اینترنت هم درست ساخته شود، فونت محلی سیستم به سند اضافه می‌شود."""
+    اینترنت هم درست ساخته شود، فونت محلی سیستم به سند اضافه می‌شود و
+    لینک‌های اینترنتی از نسخه رندر حذف می‌شوند."""
+    document = strip_remote_assets(document)
+    # بهینه‌سازی: نویسه‌های کنترل‌کننده نمایش ایموجی حذف می‌شوند؛ دیده نمی‌شوند
+    # ولی باعث می‌شوند WeasyPrint فونت ایموجی بزرگ سیستم را باز و برش بزند (کند).
+    document = document.replace("\ufe0f", "").replace("\ufe0e", "")
     font = _font_uri({"pdf": config.get("pdf") or {}})
     if not font:
         return document
@@ -229,7 +249,7 @@ def inject_local_font(document: str, config: dict) -> str:
         '<style id="adove-local-font">'
         f'@font-face {{ font-family: "Vazir"; src: url("{font}"); }}'
         f'@font-face {{ font-family: "Vazirmatn"; src: url("{font}"); }}'
-        'html, body, body * { font-family: "Vazirmatn", "Vazir", sans-serif !important; }'
+        'html, body, body * { font-family: "Vazirmatn", "Vazir", "Segoe UI Symbol", sans-serif !important; }'
         '</style>'
     )
     if "</head>" in document.lower():

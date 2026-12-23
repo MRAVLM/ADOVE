@@ -30,10 +30,6 @@ CLI_ROOT = Path(__file__).resolve().parent
 if str(CLI_ROOT) not in sys.path:
     sys.path.insert(0, str(CLI_ROOT))
 
-import pdfmaker
-import spellfix
-import structurer
-import transcriber
 import utils
 from utils import load_config, setup_logging
 
@@ -121,6 +117,8 @@ def publish_all(html_path: Path | None, pdf_path: Path | None, title: str,
 
 def _transcribe(audio: Path, config: dict, title: str) -> tuple[Path, list[dict]]:
     """رونویسی صوت با Whisper لوکال (GPU اگر در دسترس باشد)."""
+    import transcriber
+
     prepare_cuda()
     pct(10)
     seg_path, segments = transcriber.transcribe(audio, config, title)
@@ -147,6 +145,8 @@ def _copy_side_files(seg_path: Path, out: Path, title: str, config: dict) -> dic
 def _notes_from_segments(segments_path: Path, args: argparse.Namespace, config: dict,
                          out: Path, backend: str) -> dict:
     """جزوه را از فایل قطعه‌ها می‌سازد (بک‌اند وب یا محلی)."""
+    import pdfmaker
+
     title = args.title
     segments = json.loads(Path(segments_path).read_text(encoding="utf-8"))
     if not isinstance(segments, list) or not segments:
@@ -173,6 +173,9 @@ def _notes_from_segments(segments_path: Path, args: argparse.Namespace, config: 
             if backend != "auto":
                 raise
             say(f"وب دیپ‌سیک کار نکرد ({error})؛ با مدل محلی ادامه می‌دهم.")
+
+    import spellfix
+    import structurer
 
     say("پاک‌سازی و ساختاردهی با مدل محلی…")
     pct(60)

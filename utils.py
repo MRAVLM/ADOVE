@@ -20,7 +20,7 @@ def setup_logging(verbose: bool = False) -> logging.Logger:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(logging.Formatter("%(asctime)s | %(levelname)-7s | %(message)s", "%H:%M:%S"))
     logging.basicConfig(level=level, handlers=[handler, logging.FileHandler(ROOT / "adove_cli.log", encoding="utf-8")])
-    for noisy in ("weasyprint", "faster_whisper", "urllib3"):
+    for noisy in ("weasyprint", "faster_whisper", "urllib3", "fontTools", "fontTools.subset"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     return logging.getLogger("adove")
 

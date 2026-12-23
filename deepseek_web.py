@@ -295,7 +295,7 @@ class DeepSeekWeb:
         self._call("Page.navigate", {"url": DEEPSEEK_URL})
         deadline = time.time() + 45
         while time.time() < deadline:
-            time.sleep(2)
+            time.sleep(0.5)
             state = self._state()
             if state.get("ta"):
                 if not self._cookies_done:
@@ -356,10 +356,21 @@ class DeepSeekWeb:
             self._call("Page.bringToFront")
         except Exception:
             pass
+        delay = min(self.poll, 0.5)
         while time.time() < deadline:
-            time.sleep(self.poll)
+            time.sleep(delay)
+            delay = self.poll
             state = self._state()
             if state.get("stop"):
+                # بهینه‌سازی: هنگام نوشتن پاسخ هر چند ثانیه یک فریم گرفته می‌شود
+                # تا تب غیرفعال متن را به‌روز نکند و پاسخ ناقص خوانده نشود.
+                if time.time() - nudge > 4:
+                    nudge = time.time()
+                    try:
+                        self._call("Page.bringToFront")
+                        self._call("Page.captureScreenshot", {"format": "jpeg", "quality": 10})
+                    except Exception:
+                        pass
                 last_len = -1
                 stable_since = 0.0
                 continue
@@ -391,6 +402,20 @@ class DeepSeekWeb:
                 stable_since = time.time()
                 continue
             if time.time() - stable_since >= self.quiet:
+                # بهینه‌سازی: پیش از پایان، یک فریم تازه گرفته می‌شود تا مطمئن شود
+                # متن واقعاً تمام شده و فقط رندر تب متوقف نشده است.
+                try:
+                    self._call("Page.bringToFront")
+                    self._call("Page.captureScreenshot", {"format": "jpeg", "quality": 10})
+                except Exception:
+                    pass
+                time.sleep(0.6)
+                check = self._state()
+                check_len = int(check.get("len", 0) or 0)
+                if check.get("stop") or check_len != length:
+                    last_len = check_len if check_len else -1
+                    stable_since = time.time()
+                    continue
                 if any(p in tail and length < 200 for p in ERROR_PATTERNS):
                     raise RuntimeError(f"دیپ‌سیک خطا داد: {tail[:160]}")
                 raw = json.loads(self._evaluate(JS_READ) or "{}")
