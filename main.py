@@ -163,7 +163,7 @@ def main() -> int:
         base = Path(args.output_dir)
         for key in ("audio", "raw", "clean", "structured", "html", "pdf", "cache"):
             config["paths"][key] = str(base / key)
-        config["paths"]["final_dir"] = str(base / "final")
+        config["paths"]["final_dir"] = str(base)
 
     backend = (args.backend or config.get("backend") or "auto").lower()
     started = time.time()

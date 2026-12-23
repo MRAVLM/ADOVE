@@ -31,9 +31,14 @@
     <section class="view active" id="view-notes">
       <div class="workspace">
         <aside class="side">
-          <div class="side-head"><div class="base-note">پوشه پایه درس‌ها</div>
-            <div class="folder" id="folderLabel">پوشه‌ای انتخاب نشده</div><div class="hint small" id="baseHint">پوشه هر درس خودکار ساخته می‌شود.</div>
-            <button class="btn tiny ghost" id="pickFolder">تغییر پوشه</button>
+          <div class="side-head">
+            <div class="base-note">پوشه جلسه‌ها</div>
+            <div class="folder" id="folderLabel">پوشه‌ای انتخاب نشده</div>
+            <div class="hint small" id="baseHint">فایل‌های صوتی این پوشه فهرست می‌شوند.</div>
+            <div class="btn-row">
+              <button class="btn tiny ghost" id="pickFolder">تغییر پوشه</button>
+              <button class="btn tiny" id="pickFile">انتخاب فایل</button>
+            </div>
           </div>
           <div class="list" id="fileList">
             <div class="empty">پوشه جلسه‌ها را انتخاب کنید.</div>
@@ -54,20 +59,28 @@
             <input id="profInput" class="field" placeholder="نام استاد روی جلد" />
           </div>
 
+          <div class="out-row">
+            <div class="out-info">
+              <div class="eyebrow">پوشه ذخیره خروجی</div>
+              <div class="folder" id="outLabel">پوشه‌ای انتخاب نشده</div>
+            </div>
+            <button class="btn tiny ghost" id="pickOut">تغییر پوشه خروجی</button>
+          </div>
+
           <div class="action-grid">
             <button class="action primary" id="btnMake">
               <span class="icon">◈</span>
               <b>ساخت جزوه</b>
-              <small>تبدیل صدا به متن + PDF</small>
+              <small>تبدیل صدا به متن + HTML و PDF</small>
             </button>
             <button class="action" id="btnTextOnly">
               <span class="icon">≡</span>
               <b>فقط متن</b>
-              <small>بدون PDF، سریع‌تر</small>
+              <small>بدون جزوه، سریع‌تر</small>
             </button>
             <button class="action" id="btnRebuild">
               <span class="icon">↻</span>
-              <b>PDF از متن موجود</b>
+              <b>جزوه از متن موجود</b>
               <small>بدون تبدیل دوباره</small>
             </button>
           </div>
@@ -100,7 +113,6 @@
             </label>
             <button class="btn danger tiny" id="btnCancel">توقف</button>
           </div>
-          <p class="hint">خروجی نهایی HTML و PDF در پوشه درس و روی دسکتاپ ذخیره می‌شود.</p>
 
           <div class="progress-wrap">
             <div class="progress"><div class="bar" id="progressBar"></div></div>
@@ -123,18 +135,26 @@
           <input id="dlCookie" class="field" dir="ltr" placeholder="BREEZESESSION (اختیاری)" />
           <input id="dlTitle" class="field" placeholder="نام فایل (اختیاری)" />
           <div class="row">
-            <div class="folder small" id="dlFolder">پوشه پیش‌فرض: Downloads</div>
+            <div class="folder small" id="dlFolder">پوشه خروجی: Downloads</div>
             <button class="btn tiny ghost" id="dlPick">تغییر پوشه</button>
           </div>
-          <label class="switch">
-            <input type="checkbox" id="dlClean" />
-            <span class="slider"></span>
-            فایل‌های موقت پاک شوند
-          </label>
-          <button class="btn primary wide" id="dlAuto">ساخت خودکار جزوه از لینک</button>
-          <p class="hint">دانلود، تبدیل صدا به متن و ساخت PDF، همه با یک دکمه. جزوه و فایل‌های درس خودکار در پوشه درس (زیر پوشه پایه) ذخیره می‌شوند.</p>
-          <button class="btn wide" id="dlStart">فقط دانلود جلسه</button>
-          <button class="btn danger tiny" id="dlCancel">توقف</button>
+
+          <div class="opt-box">
+            <div class="opt-title">خروجی‌های مورد نیاز</div>
+            <div class="opt-grid">
+              <label class="check"><input type="checkbox" id="dlOptAudio" checked /><span>MP3 صدا</span></label>
+              <label class="check"><input type="checkbox" id="dlOptFiles" checked /><span>فایل‌ها و اسلایدهای جلسه</span></label>
+              <label class="check"><input type="checkbox" id="dlOptZip" /><span>بسته ZIP</span></label>
+              <label class="check"><input type="checkbox" id="dlOptNotes" checked /><span>جزوه HTML و PDF</span></label>
+            </div>
+            <p class="hint small">برای ساخت خودکار جزوه، صدا لازم است؛ اگر MP3 را نخواهید، بعد از ساخت جزوه پاک می‌شود.</p>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn primary wide" id="dlAuto">ساخت خودکار جزوه از لینک</button>
+            <button class="btn wide" id="dlStart">دانلود با خروجی‌های انتخاب‌شده</button>
+          </div>
+          <button class="btn danger tiny wide" id="dlCancel">توقف</button>
         </div>
 
         <div class="card">
@@ -145,7 +165,17 @@
           </div>
           <div class="stage" id="dlStage">آماده</div>
           <div class="log tall" id="dlLog"></div>
-          <p class="hint">خروجی: بسته ZIP، پوشه باز‌شده، MP3 کامل صدا و اسلایدها. همین MP3 را می‌توانید در تب جزوه تبدیل کنید.</p>
+
+          <div class="files-box" id="dlFilesBox" hidden>
+            <div class="files-head">
+              <div class="opt-title">انتخاب دقیق فایل‌ها</div>
+              <label class="check"><input type="checkbox" id="dlAllFiles" /><span>همه</span></label>
+              <button class="btn tiny primary" id="dlExport">ذخیره انتخاب‌شده‌ها</button>
+            </div>
+            <div class="file-list" id="dlFiles"></div>
+          </div>
+
+          <p class="hint">خروجی در پوشه انتخاب‌شده ذخیره می‌شود.</p>
         </div>
       </div>
     </section>

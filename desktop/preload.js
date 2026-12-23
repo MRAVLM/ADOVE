@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('adove', {
   info: () => ipcRenderer.invoke('app:info'),
   pickFolder: () => ipcRenderer.invoke('app:pick-folder'),
+  pickFile: () => ipcRenderer.invoke('app:pick-file'),
   listAudio: (folder) => ipcRenderer.invoke('app:list-audio', folder),
   openPath: (target) => ipcRenderer.invoke('app:open-path', target),
   showInFolder: (file) => ipcRenderer.invoke('app:open-folder-of', file),
@@ -12,6 +13,7 @@ contextBridge.exposeInMainWorld('adove', {
   transcribe: (options) => ipcRenderer.invoke('job:transcribe', options),
   rebuild: (options) => ipcRenderer.invoke('job:rebuild', options),
   download: (options) => ipcRenderer.invoke('dl:start', options),
+  exportFiles: (options) => ipcRenderer.invoke('dl:export', options),
   pipeline: (options) => ipcRenderer.invoke('pipe:start', options),
   cancel: (jobId) => ipcRenderer.invoke('job:cancel', jobId),
 

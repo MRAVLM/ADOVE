@@ -84,6 +84,13 @@ app.whenReady().then(() => {
           ` head: document.body.innerText.slice(0, 60)})`);
         console.log('DIAG ' + diag);
 
+        const tabArg = process.argv.find((arg) => arg.startsWith('--tab='));
+        if (tabArg) {
+          const tab = tabArg.substring(6);
+          await win.webContents.executeJavaScript(
+            `(function(){var t=document.querySelector('.tab[data-tab="${tab}"]');if(t)t.click();})()`);
+        }
+
         win.show();
         win.focus();
         win.webContents.setBackgroundThrottling(false);
@@ -118,9 +125,17 @@ ipcMain.handle('app:pick-folder', async () => {
   return result.canceled ? null : result.filePaths[0];
 });
 
+ipcMain.handle('app:pick-file', async () => {
+  const result = await dialog.showOpenDialog(win, {
+    properties: ['openFile'],
+    filters: [{ name: 'فایل صوتی', extensions: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'mp4', 'flv'] }]
+  });
+  return result.canceled ? null : result.filePaths[0];
+});
+
 function listFiles(folder) {
   const files = fs.readdirSync(folder)
-    .filter((name) => /\.(mp3|wav|m4a|ogg|flv|mp4)$/i.test(name) && !/\.Audio\.mp3$/i.test(name))
+    .filter((name) => /\.(mp3|wav|m4a|ogg|flac|flv|mp4)$/i.test(name) && !/\.Audio\.mp3$/i.test(name))
     .map((name) => {
       const full = path.join(folder, name);
       const stem = name.replace(/\.[^.]+$/, '');
@@ -231,23 +246,44 @@ ipcMain.handle('job:rebuild', async (_event, options) => {
 ipcMain.handle('pipe:start', async (_event, options) => {
   const script = path.join(BASE, 'adove_cli', 'app_job.py');
   const args = ['pipeline', '--url', options.url, '--backend', options.backend || 'keyless'];
-  if (options.base) args.push('--out', options.base);
+  args.push('--out', options.base || app.getPath('downloads'));
   if (options.title) args.push('--title', options.title);
   if (options.cookie) args.push('--cookie', options.cookie);
   if (options.course) args.push('--course', options.course);
   if (options.professor) args.push('--professor', options.professor);
   if (options.model) args.push('--model', options.model);
+  if (options.outputs) args.push('--outputs', options.outputs);
   return runPython(script, args, options.jobId);
 });
 
 ipcMain.handle('dl:start', async (_event, options) => {
   const script = path.join(BASE, 'tools', 'adove_download.py');
-  const args = ['--url', options.url, '--out', options.out];
+  const args = ['--url', options.url, '--out', options.out || app.getPath('downloads')];
   if (options.title) args.push('--title', options.title);
   if (options.cookie) args.push('--cookie', options.cookie);
   if (options.noAudio) args.push('--no-audio');
+  if (options.noFiles) args.push('--no-files');
+  if (options.noZip) args.push('--no-zip');
   if (options.clean) args.push('--clean');
   return runPython(script, args, options.jobId);
+});
+
+ipcMain.handle('dl:export', async (_event, options) => {
+  const folder = path.resolve(String(options.folder || ''));
+  const dest = path.resolve(String(options.dest || app.getPath('downloads')));
+  const files = Array.isArray(options.files) ? options.files : [];
+  fs.mkdirSync(dest, { recursive: true });
+  let count = 0;
+  for (const rel of files) {
+    const source = path.resolve(folder, String(rel));
+    if (source !== folder && !source.startsWith(folder + path.sep)) continue;
+    if (!fs.existsSync(source) || !fs.statSync(source).isFile()) continue;
+    const target = path.join(dest, path.relative(folder, source));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target);
+    count += 1;
+  }
+  return { count, dest };
 });
 
 ipcMain.handle('job:cancel', async (_event, jobId) => {

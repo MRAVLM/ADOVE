@@ -17,8 +17,8 @@ paths:
   html: output/html
   pdf: output/pdf
   cache: output/cache
-  # پوشه نهایی HTML و PDF. خالی یعنی دسکتاپ. none یعنی کپی نشود.
-  final_dir: ''
+  # پوشه نهایی HTML و PDF. خالی یا none یعنی کپی جداگانه نشود؛ خروجی در پوشه انتخاب‌شده می‌ماند.
+  final_dir: 'none'
 
 # مدل رونویسی گفتار به متن (faster-whisper). مدل محلی روی دیسک است؛ دانلود لازم نیست.
 whisper:

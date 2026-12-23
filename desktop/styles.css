@@ -330,12 +330,56 @@ select option { background: #0b1a30; color: #eef6ff; }
 .log.tall { height: 250px; flex: none; margin-top: 10px; }
 .log .time { color: #6c8aac; }
 
+[hidden] { display: none !important; }
+
+/* ---------- پوشه خروجی ---------- */
+.out-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; margin-bottom: 14px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+}
+.out-info { min-width: 0; }
+.out-info .folder { max-width: 520px; }
+
 /* ---------- دانلودر ---------- */
-.download-grid { display: grid; grid-template-columns: 410px 1fr; gap: 18px; align-items: start; }
+.download-grid { display: grid; grid-template-columns: 430px 1fr; gap: 18px; align-items: start; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .card { padding: 20px; }
 .card .btn.wide { margin-top: 8px; }
 .card .switch { display: flex; margin: 4px 0 8px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-row .btn.wide { flex: 1; width: auto; }
+
+.opt-box {
+  padding: 12px 14px; margin-bottom: 10px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid var(--line-soft); border-radius: 14px;
+}
+.opt-title { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.opt-box .hint { margin: 8px 0 0; }
+
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #d6ebff; cursor: pointer; }
+.check input { accent-color: #22d3ee; width: 15px; height: 15px; cursor: pointer; }
+
+.files-box {
+  margin-top: 12px; padding: 12px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line-soft); border-radius: 14px;
+}
+.files-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.files-head .opt-title { margin: 0; flex: 1; }
+.file-list { max-height: 190px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.file-item {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px;
+  background: rgba(255, 255, 255, .035); border: 1px solid transparent; cursor: pointer;
+}
+.file-item:hover { border-color: rgba(125, 233, 255, .35); }
+.file-item input { accent-color: #22d3ee; width: 14px; height: 14px; flex-shrink: 0; }
+.file-item-name { flex: 1; font-size: 11px; direction: ltr; text-align: left; word-break: break-all; }
+.file-item-meta { font-size: 10px; color: var(--muted); flex-shrink: 0; }
 
 /* ---------- کارت‌ها ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 18px; }

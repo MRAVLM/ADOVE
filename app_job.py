@@ -3,7 +3,7 @@
 
 اپ Electron این اسکریپت را اجرا می‌کند و خطوط `PROGRESS n` و `RESULT {json}`
 را از خروجی استاندارد می‌خواند. مسیرهای کاری داخل پوشه خروجی انتخاب‌شده می‌مانند
-و HTML/PDF نهایی در همان پوشه (و یک کپی روی دسکتاپ) ذخیره می‌شود.
+و HTML/PDF نهایی فقط در همان پوشه ذخیره می‌شود.
 
 دستورها:
     python app_job.py notes --audio "C:/x/a.mp3" --out "C:/x/درس" --title "جلسه ۱"
@@ -103,16 +103,8 @@ def prepare_config(args: argparse.Namespace) -> tuple[dict, Path]:
 
 def publish_all(html_path: Path | None, pdf_path: Path | None, title: str,
                 config: dict, out: Path) -> list[Path]:
-    """کپی نهایی در پوشه خروجی اپ و روی دسکتاپ."""
-    copies = utils.publish(html_path, pdf_path, title, config)
-    desk_cfg = dict(config)
-    desk_cfg["paths"] = dict(config.get("paths") or {})
-    desk_cfg["paths"]["final_dir"] = ""
-    try:
-        copies += utils.publish(html_path, pdf_path, title, desk_cfg)
-    except Exception as error:
-        log.warning("کپی روی دسکتاپ انجام نشد: %s", error)
-    return copies
+    """کپی نهایی فقط در پوشه خروجی انتخاب‌شده."""
+    return utils.publish(html_path, pdf_path, title, config)
 
 
 def _transcribe(audio: Path, config: dict, title: str) -> tuple[Path, list[dict]]:
@@ -268,6 +260,12 @@ def job_pipeline(args: argparse.Namespace) -> int:
     except Exception as error:
         raise RuntimeError("ابزار دانلود محلی (Tools/adove_download.py) پیدا نشد.") from error
 
+    outputs = {part.strip().lower() for part in (args.outputs or "mp3,files,zip,notes").split(",")
+               if part.strip()}
+    if not args.outputs:
+        outputs = {"mp3", "files", "zip", "notes"}
+    make_notes = "notes" in outputs
+
     say("مرحله ۱ از ۳: دانلود جلسه")
     pct(5)
     info = adove_download.parse_link(args.url)
@@ -282,6 +280,24 @@ def job_pipeline(args: argparse.Namespace) -> int:
     audio_path = Path(audio)
     pct(35)
 
+    if not make_notes:
+        if "zip" not in outputs and downloaded.get("zip"):
+            Path(downloaded["zip"]).unlink(missing_ok=True)
+            downloaded.pop("zip", None)
+        if "files" not in outputs and downloaded.get("folder"):
+            shutil.rmtree(downloaded["folder"], ignore_errors=True)
+            downloaded.pop("folder", None)
+            downloaded.pop("files", None)
+        if "mp3" not in outputs and audio_path.exists():
+            audio_path.unlink(missing_ok=True)
+            downloaded.pop("audio", None)
+        result = {k: v for k, v in downloaded.items()
+                  if k in ("zip", "folder", "audio", "files", "slides", "chat", "materials")}
+        result["folder"] = str(out)
+        pct(100)
+        emit_result(result)
+        return 0
+
     say("مرحله ۲ از ۳: رونویسی صوت")
     seg_path, _ = _transcribe(audio_path, config, title)
     pct(65)
@@ -289,11 +305,19 @@ def job_pipeline(args: argparse.Namespace) -> int:
     say("مرحله ۳ از ۳: ساخت جزوه")
     backend = (config.get("backend") or "auto").lower()
     result = _notes_from_segments(seg_path, args, config, out, backend)
+    result["out"] = str(out)
     result["folder"] = str(out)
     result["audio"] = str(audio_path)
     result["course"] = args.course or ""
     result["professor"] = args.professor or ""
     result.update(_copy_side_files(seg_path, out, title, config))
+    if "zip" not in outputs and downloaded.get("zip"):
+        Path(downloaded["zip"]).unlink(missing_ok=True)
+    if "files" not in outputs and downloaded.get("folder"):
+        shutil.rmtree(downloaded["folder"], ignore_errors=True)
+    if "mp3" not in outputs and audio_path.exists():
+        audio_path.unlink(missing_ok=True)
+        result["audio"] = ""
     pct(100)
     say("جزوه ساخته شد: " + str(result.get("pdf", "")))
     emit_result(result)
@@ -316,6 +340,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--backend", choices=["auto", "keyless", "ollama"], help="بک‌اند ساخت جزوه")
     parser.add_argument("--model", help="نام مدل Ollama")
     parser.add_argument("--text-only", action="store_true", help="فقط رونویسی")
+    parser.add_argument("--outputs", default="mp3,files,zip,notes",
+                        help="خروجی‌های دستور pipeline: mp3,files,zip,notes")
     parser.add_argument("--refine", action="store_true", help="سازگاری با نسخه قبلی اپ")
     parser.add_argument("--no-pdf", action="store_true", help="سازگاری با نسخه قبلی اپ")
     return parser.parse_args()

@@ -81,21 +81,12 @@ def safe_name(text: str, limit: int = 80) -> str:
     return (cleaned or "session")[:limit]
 
 
-def desktop_dir() -> Path:
-    """پوشه دسکتاپ کاربر را برمی‌گرداند."""
-    desktop = Path.home() / "Desktop"
-    if desktop.exists():
-        return desktop
-    profile = Path(os.environ.get("USERPROFILE", str(Path.home())))
-    return profile / "Desktop"
-
-
 def final_output_dir(config: dict[str, Any]) -> Path | None:
-    """پوشه نهایی HTML/PDF را برمی‌گرداند (خالی = دسکتاپ، none = خاموش)."""
+    """پوشه نهایی HTML/PDF را برمی‌گرداند (خالی یا none = کپی جداگانه نشود)."""
     value = str((config.get("paths") or {}).get("final_dir", "") or "").strip()
-    if value.lower() == "none":
+    if not value or value.lower() == "none":
         return None
-    path = Path(value).expanduser() if value else desktop_dir()
+    path = Path(value).expanduser()
     if not path.is_absolute():
         path = ROOT / path
     path.mkdir(parents=True, exist_ok=True)
@@ -104,7 +95,7 @@ def final_output_dir(config: dict[str, Any]) -> Path | None:
 
 def publish(html_path: Path | None, pdf_path: Path | None, title: str,
             config: dict[str, Any]) -> list[Path]:
-    """HTML و PDF نهایی را در پوشه نهایی (پیش‌فرض: دسکتاپ) کپی می‌کند."""
+    """HTML و PDF نهایی را در پوشه نهایی تعیین‌شده کپی می‌کند."""
     target_dir = final_output_dir(config)
     if target_dir is None:
         return []

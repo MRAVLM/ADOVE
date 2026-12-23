@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 
 const state = {
   folder: localStorage.getItem('adove.folder') || '',
+  outFolder: localStorage.getItem('adove.outFolder') || '',
   dlFolder: localStorage.getItem('adove.dlFolder') || '',
   baseFolder: localStorage.getItem('adove.baseFolder') || '',
   files: [],
@@ -15,7 +16,9 @@ const state = {
   jobId: null,
   model: localStorage.getItem('adove.model') || '',
   backend: localStorage.getItem('adove.backend') || 'keyless',
-  busy: false
+  busy: false,
+  dlPkgFolder: '',
+  dlFiles: []
 };
 
 const logBox = $('logBox');
@@ -36,7 +39,12 @@ function escapeHtml(text) {
 
 function formatSize(bytes) {
   if (bytes > 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  if (bytes > 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+
+function faTime(number) {
+  return String(number).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 }
 
 function toFa(number) {
@@ -59,9 +67,13 @@ function setDlProgress(percent, text) {
 
 // ---------------- فهرست فایل ----------------
 async function refreshFiles() {
-  if (!state.folder) return;
+  paintOutFolder();
+  if (!state.folder) {
+    $('folderLabel').textContent = 'پوشه‌ای انتخاب نشده';
+    return;
+  }
   state.files = await window.adove.listAudio(state.folder);
-  $('folderLabel').textContent = state.folder || 'پوشه‌ای انتخاب نشده';
+  $('folderLabel').textContent = state.folder;
 
   const list = $('fileList');
   list.innerHTML = '';
@@ -73,7 +85,7 @@ async function refreshFiles() {
   state.files.forEach((file) => {
     const row = document.createElement('div');
     row.className = 'file-row' + (state.selected === file.path ? ' selected' : '');
-    const name = file.name.replace(/\.(mp3|wav|m4a|ogg|flv|mp4)$/i, '');
+    const name = file.name.replace(/\.(mp3|wav|m4a|ogg|flac|flv|mp4)$/i, '');
     row.innerHTML = `
       <div>
         <div class="file-name">${escapeHtml(name)}</div>
@@ -81,7 +93,7 @@ async function refreshFiles() {
       </div>
       <div class="badges">
         <span class="badge ${file.txt ? '' : 'off'}">متن</span>
-        <span class="badge ${file.pdf ? '' : 'off'}">PDF</span>
+        <span class="badge ${file.pdf ? '' : 'off'}">HTML/PDF</span>
       </div>`;
     row.addEventListener('click', () => {
       state.selected = file.path;
@@ -90,10 +102,19 @@ async function refreshFiles() {
     });
     list.appendChild(row);
   });
+  paintPicked();
 }
 
 function pickedFile() {
   return state.files.find((f) => f.path === state.selected) || null;
+}
+
+function paintOutFolder() {
+  const label = $('outLabel');
+  if (!label) return;
+  if (state.outFolder) label.textContent = state.outFolder;
+  else if (state.folder) label.textContent = state.folder + ' (همان پوشه جلسه)';
+  else label.textContent = 'پوشه‌ای انتخاب نشده';
 }
 
 function paintPicked() {
@@ -111,7 +132,7 @@ function paintPicked() {
   const items = [
     ['حجم', formatSize(file.size), true],
     ['متن', file.txt ? 'آماده' : 'نیست', file.txt],
-    ['PDF', file.pdf ? 'آماده' : 'نیست', file.pdf]
+    ['HTML/PDF', file.pdf ? 'آماده' : 'نیست', file.pdf]
   ];
   items.forEach(([label, value, ok]) => {
     const chip = document.createElement('span');
@@ -144,6 +165,12 @@ async function startJob(mode) {
     return;
   }
 
+  const outFolder = (state.outFolder || state.folder || '').replace(/[\\/]+$/, '');
+  if (!outFolder) {
+    log('پوشه ذخیره خروجی را انتخاب کنید.');
+    return;
+  }
+
   const jobId = newJobId('job');
   logBox.innerHTML = '';
   setBusy(true);
@@ -153,22 +180,20 @@ async function startJob(mode) {
   localStorage.setItem('adove.course', course);
   localStorage.setItem('adove.professor', professor);
 
-  const baseFolder = state.baseFolder || state.dlFolder || state.folder;
-  const courseFolder = course ? baseFolder.replace(/\$/, '') + String.fromCharCode(92) + course : state.folder;
+  log('پوشه خروجی: ' + outFolder);
   if (mode === 'rebuild') {
-    setProgress(0, 'ساخت PDF از متن موجود…');
+    setProgress(0, 'ساخت جزوه از متن موجود…');
     log('ساخت جزوه از متن آماده.');
     await window.adove.rebuild({
       jobId, segments: file.path.replace(/\.[^.]+$/, '.segments.json'),
-      out: courseFolder, title: file.name.replace(/\.[^.]+$/, ''),
+      out: outFolder, title: file.name.replace(/\.[^.]+$/, ''),
       refine, model: state.model, course, professor, backend: state.backend
     });
   } else {
     setProgress(0, mode === 'text' ? 'شروع تبدیل به متن…' : 'شروع ساخت جزوه…');
     log(mode === 'text' ? 'تبدیل صدا به متن شروع شد.' : 'تبدیل و ساخت جزوه شروع شد.');
-    if (refine) log('بعد از تبدیل، متن با مدل لوکال پالایش می‌شود.');
     await window.adove.transcribe({
-      jobId, file: file.path, out: courseFolder, lang: $('langSelect').value,
+      jobId, file: file.path, out: outFolder, lang: $('langSelect').value,
       pdf: mode !== 'text', title: file.name.replace(/\.[^.]+$/, ''), course, professor,
       backend: state.backend, model: state.model
     });
@@ -178,36 +203,87 @@ async function startJob(mode) {
   await refreshFiles();
 }
 
+// ---------------- دانلودر ----------------
+function dlOptions() {
+  return {
+    audio: $('dlOptAudio').checked,
+    files: $('dlOptFiles').checked,
+    zip: $('dlOptZip').checked,
+    notes: $('dlOptNotes').checked
+  };
+}
+
+function setDlButtons(disabled) {
+  $('dlAuto').disabled = disabled;
+  $('dlStart').disabled = disabled;
+  $('dlCancel').disabled = !disabled;
+}
+
+function resetDlFiles() {
+  state.dlPkgFolder = '';
+  state.dlFiles = [];
+  $('dlFilesBox').hidden = true;
+  $('dlFiles').innerHTML = '';
+  $('dlAllFiles').checked = false;
+}
+
+function renderDlFiles(folder, files) {
+  state.dlPkgFolder = folder || '';
+  state.dlFiles = files || [];
+  const box = $('dlFiles');
+  box.innerHTML = '';
+  $('dlAllFiles').checked = false;
+  const kindLabel = { slide: 'اسلاید', doc: 'سند', chat: 'چت', audio: 'صدا', other: 'فایل' };
+  files.forEach((file) => {
+    const row = document.createElement('label');
+    row.className = 'file-item';
+    row.innerHTML = `
+      <input type="checkbox" value="${escapeHtml(file.rel)}" />
+      <span class="file-item-name">${escapeHtml(file.rel)}</span>
+      <span class="file-item-meta">${kindLabel[file.kind] || 'فایل'} · ${formatSize(file.size)}</span>`;
+    box.appendChild(row);
+  });
+  $('dlFilesBox').hidden = !files.length;
+}
+
 async function startPipeline() {
   const url = $('dlUrl').value.trim();
   if (!url) {
     log('لینک جلسه را بگذارید.', dlLog);
     return;
   }
+  const opts = dlOptions();
+  if (!opts.notes) {
+    log('برای ساخت خودکار جزوه، گزینه «جزوه HTML و PDF» را تیک بزنید یا از دکمه دانلود استفاده کنید.', dlLog);
+    return;
+  }
 
   const jobId = newJobId('dl');
   dlLog.innerHTML = '';
-  $('dlAuto').disabled = true;
-  $('dlStart').disabled = true;
-  $('dlCancel').disabled = false;
+  resetDlFiles();
+  setDlButtons(true);
   setDlProgress(0, 'شروع کار خودکار…');
   log('دانلود، تبدیل و ساخت جزوه شروع شد. این کار چند دقیقه طول می‌کشد.', dlLog);
+
+  const outputs = ['notes'];
+  if (opts.audio) outputs.push('mp3');
+  if (opts.files) outputs.push('files');
+  if (opts.zip) outputs.push('zip');
 
   await window.adove.pipeline({
     jobId,
     url,
-    base: state.baseFolder || state.dlFolder || undefined,
+    base: state.dlFolder || state.outFolder || undefined,
     title: $('dlTitle').value.trim() || undefined,
     cookie: $('dlCookie').value.trim() || undefined,
     course: $('courseInput').value.trim() || undefined,
     professor: $('profInput').value.trim() || undefined,
     model: state.model || undefined,
-    backend: state.backend
+    backend: state.backend,
+    outputs: outputs.join(',')
   });
 
-  $('dlAuto').disabled = false;
-  $('dlStart').disabled = false;
-  $('dlCancel').disabled = true;
+  setDlButtons(false);
 }
 
 async function startDownload() {
@@ -216,25 +292,49 @@ async function startDownload() {
     log('لینک جلسه را بگذارید.', dlLog);
     return;
   }
+  const opts = dlOptions();
+  if (!opts.audio && !opts.files && !opts.zip) {
+    log('حداقل یک خروجی (MP3، فایل‌ها یا ZIP) انتخاب کنید.', dlLog);
+    return;
+  }
 
   const jobId = newJobId('dl');
   dlLog.innerHTML = '';
-  $('dlStart').disabled = true;
-  $('dlCancel').disabled = false;
+  resetDlFiles();
+  setDlButtons(true);
   setDlProgress(0, 'شروع دانلود…');
   log('دانلود شروع شد.', dlLog);
 
   await window.adove.download({
     jobId,
     url,
-    out: state.dlFolder || undefined,
+    out: state.dlFolder || state.outFolder || undefined,
     title: $('dlTitle').value.trim() || undefined,
     cookie: $('dlCookie').value.trim() || undefined,
-    clean: $('dlClean').checked
+    noAudio: !opts.audio,
+    noFiles: !opts.files,
+    noZip: !opts.zip
   });
 
-  $('dlStart').disabled = false;
-  $('dlCancel').disabled = true;
+  setDlButtons(false);
+}
+
+async function exportDlFiles() {
+  if (!state.dlPkgFolder) {
+    log('اول بسته جلسه را دانلود کنید.', dlLog);
+    return;
+  }
+  const chosen = Array.from($('dlFiles').querySelectorAll('input:checked')).map((box) => box.value);
+  if (!chosen.length) {
+    log('هیچ فایلی انتخاب نشده.', dlLog);
+    return;
+  }
+  const result = await window.adove.exportFiles({
+    folder: state.dlPkgFolder,
+    files: chosen,
+    dest: state.dlFolder || state.outFolder || undefined
+  });
+  log(`فایل‌های انتخاب‌شده ذخیره شد: ${result.count} فایل در ${result.dest}`, dlLog);
 }
 
 // ---------------- اولما ----------------
@@ -295,6 +395,28 @@ function wireEvents() {
     await refreshFiles();
   });
 
+  $('pickFile').addEventListener('click', async () => {
+    const file = await window.adove.pickFile();
+    if (!file) return;
+    const dir = file.replace(/[\\/][^\\/]+$/, '');
+    if (dir && dir !== state.folder) {
+      state.folder = dir;
+      localStorage.setItem('adove.folder', dir);
+    }
+    state.selected = file;
+    await refreshFiles();
+    state.selected = file;
+    paintPicked();
+  });
+
+  $('pickOut').addEventListener('click', async () => {
+    const folder = await window.adove.pickFolder();
+    if (!folder) return;
+    state.outFolder = folder;
+    localStorage.setItem('adove.outFolder', folder);
+    paintOutFolder();
+  });
+
   $('btnMake').addEventListener('click', () => startJob('notes'));
   $('btnTextOnly').addEventListener('click', () => startJob('text'));
   $('btnRebuild').addEventListener('click', () => startJob('rebuild'));
@@ -320,6 +442,13 @@ function wireEvents() {
     localStorage.setItem('adove.dlFolder', folder);
     $('dlFolder').textContent = folder;
   });
+
+  $('dlAllFiles').addEventListener('change', (event) => {
+    $('dlFiles').querySelectorAll('input[type="checkbox"]').forEach((box) => {
+      box.checked = event.target.checked;
+    });
+  });
+  $('dlExport').addEventListener('click', exportDlFiles);
 
   $('btnOllamaStart').addEventListener('click', async () => {
     log('در حال روشن کردن اولما…', settingsLog);
@@ -358,13 +487,20 @@ function wireEvents() {
   window.adove.onResult(({ jobId, data }) => {
     if (String(jobId).startsWith('dl')) {
       if (data.pdf) log('جزوه ساخته شد: ' + data.pdf, dlLog);
-      if (data.folder) log('پوشه خروجی: ' + data.folder, dlLog);
+      if (data.html && !data.pdf) log('HTML ساخته شد: ' + data.html, dlLog);
       if (data.audio) log('صدا آماده شد: ' + data.audio, dlLog);
+      if (data.zip) log('بسته ZIP: ' + data.zip, dlLog);
+      if (Array.isArray(data.files) && data.files.length && data.folder && data.folder !== data.out) {
+        renderDlFiles(data.folder, data.files);
+        log('فایل‌های بسته: ' + data.files.length + ' مورد. می‌توانید در فهرست پایین انتخاب کنید.', dlLog);
+      }
+      if (data.folder) log('پوشه خروجی: ' + data.folder, dlLog);
       setDlProgress(100, 'پایان کار');
       return;
     }
     if (data && data.pdf) log('جزوه ساخته شد: ' + data.pdf);
-    else if (data && data.txt) log('متن ساخته شد: ' + data.txt);
+    else if (data && data.html) log('HTML ساخته شد: ' + data.html);
+    if (data && data.txt) log('متن ساخته شد: ' + data.txt);
     if (data && data.course) log(`درس: ${data.course} — استاد: ${data.professor || 'نامشخص'}`);
   });
 
@@ -381,7 +517,7 @@ function wireEvents() {
   window.adove.onDone(({ jobId, code }) => {
     if (String(jobId).startsWith('dl')) {
       setDlProgress(code === 0 ? 100 : 0, code === 0 ? 'دانلود تمام شد' : 'دانلود با خطا تمام شد');
-      $('dlStart').disabled = false;
+      setDlButtons(false);
       return;
     }
     setProgress(code === 0 ? 100 : 0, code === 0 ? 'پایان کار' : 'با خطا تمام شد');
@@ -392,6 +528,7 @@ function wireEvents() {
 (async function init() {
   wireEvents();
   paintPicked();
+  paintOutFolder();
   $('btnCancel').disabled = true;
   $('dlCancel').disabled = true;
 
@@ -401,9 +538,8 @@ function wireEvents() {
   const info = await window.adove.info();
   $('engineState').textContent = info.hasModel ? 'آماده — Whisper large-v3' : 'مدل پیدا نشد';
   $('basePath').textContent = info.base;
-  $('dlFolder').textContent = state.dlFolder || 'پوشه پیش‌فرض: Downloads';
-  if (state.baseFolder) $('folderLabel').textContent = state.baseFolder + ' (پوشه پایه درس‌ها)' + (state.folder ? '' : '');
-  if (state.folder) $('folderLabel').textContent = state.folder;
+  $('dlFolder').textContent = state.dlFolder || 'پوشه خروجی: Downloads';
+  $('folderLabel').textContent = state.folder || 'پوشه‌ای انتخاب نشده';
 
   await Promise.all([refreshOllama(), refreshFiles()]);
 })();
