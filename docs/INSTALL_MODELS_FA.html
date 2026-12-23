@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ADOVE — راهنمای نصب مدل‌ها و پیش‌نیازها</title>
+<style>
+  :root { --bg:#071021; --card:#0f1e3a; --line:#22375f; --text:#e8f2ff; --muted:#9cb8d9; --accent:#22d3ee; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 18px 60px; color: var(--text); background: var(--bg);
+    font-family: Vazirmatn, Vazir, Tahoma, sans-serif; line-height: 1.95;
+    background-image: radial-gradient(900px 500px at 85% -10%, rgba(56,132,255,.35), transparent 60%),
+                      radial-gradient(800px 500px at 5% 10%, rgba(168,85,247,.22), transparent 60%);
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  .head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .head img { width: 58px; height: 58px; border-radius: 16px; border: 1px solid rgba(255,255,255,.2); }
+  h1 { font-size: 22px; margin: 0; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .card {
+    background: linear-gradient(150deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+    border: 1px solid var(--line); border-radius: 18px; padding: 18px 22px; margin-bottom: 16px;
+  }
+  h2 { font-size: 16px; margin: 0 0 8px; color: #9be7fb; }
+  h3 { font-size: 14px; margin: 14px 0 6px; }
+  p, li { font-size: 13.5px; }
+  ul, ol { padding-inline-start: 22px; margin: 6px 0; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, monospace; direction: ltr; text-align: left; }
+  code { background: rgba(0,0,0,.35); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+  pre { background: rgba(3,9,20,.75); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; font-size: 12px; line-height: 1.8; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; font-size: 12.5px; text-align: right; }
+  th { background: rgba(255,255,255,.05); }
+  .note { background: rgba(250,204,21,.1); border: 1px solid rgba(250,204,21,.35); border-radius: 12px; padding: 10px 14px; font-size: 12.5px; }
+  .ok { color: #6ee7b7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <img src="logo.png" alt="ADOVE" />
+    <div>
+      <h1>راهنمای نصب مدل‌ها و پیش‌نیازهای ADOVE</h1>
+      <div class="sub">نسخه ۳٫۵٫۰ — ویندوز</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <p>ADOVE برای کار کردن به سه چیز نیاز دارد: <b>پایتون</b> (اجرای موتور برنامه)، <b>مدل Whisper</b> (تبدیل صدا به متن) و <b>مدل Ollama</b> (اختیاری، برای بک‌اند محلی). این موارد داخل نصب‌کننده نیستند تا حجم نصب‌کننده کم بماند.</p>
+  </div>
+
+  <div class="card">
+    <h2>۱. نصب برنامه</h2>
+    <p>فایل <code>ADOVE-Setup-3.5.0.exe</code> را اجرا کنید. برنامه به‌صورت پیش‌فرض در این مسیر نصب می‌شود:</p>
+    <pre>%LOCALAPPDATA%\Programs\ADOVE</pre>
+    <p>میانبر <b>ADOVE</b> روی دسکتاپ و در منوی Start ساخته می‌شود. مجوز مدیر (Administrator) لازم نیست.</p>
+    <p>در منوی Start → ADOVE این میانبرها هست: <b>ADOVE</b>، <b>راهنمای نصب مدل‌ها</b>، <b>نصب پیش‌نیازها</b> و <b>حذف ADOVE</b>. با حذف برنامه، پوشه مدل Whisper پاک نمی‌شود.</p>
+  </div>
+
+  <div class="card">
+    <h2>۲. پایتون و کتابخانه‌ها (الزامی)</h2>
+    <ol>
+      <li>پایتون ۳٫۱۰ یا جدیدتر را از <a href="https://www.python.org/downloads/windows/">python.org</a> نصب کنید. در صفحه اول نصب، تیک <b>Add python.exe to PATH</b> را بزنید.</li>
+      <li>میانبر <b>نصب پیش‌نیازها</b> را در منوی Start → ADOVE اجرا کنید؛ یا در PowerShell این دستور را بزنید:</li>
+    </ol>
+    <pre>python -m pip install -r "$env:LOCALAPPDATA\Programs\ADOVE\adove_cli\requirements.txt"</pre>
+    <p>کتابخانه‌های لازم: <code>faster-whisper</code>، <code>weasyprint</code>، <code>PyYAML</code>، <code>requests</code>، <code>json-repair</code>، <code>websockets</code>.</p>
+  </div>
+
+  <div class="card">
+    <h2>۳. مدل Whisper large-v3 (الزامی برای تبدیل صدا به متن)</h2>
+    <p>حجم مدل حدود ۳ گیگابایت است. دو راه دارید:</p>
+    <h3>راه اول: دانلود خودکار (ساده)</h3>
+    <p>اولین بار که در تب «جزوه» روی <b>ساخت جزوه</b> یا <b>فقط متن</b> بزنید، اگر مدل نباشد، برنامه آن را از HuggingFace دانلود می‌کند. به اینترنت و حدود ۴ گیگابایت فضای خالی نیاز است.</p>
+    <h3>راه دوم: نصب دستی یا آفلاین (بهتر برای اینترنت ضعیف)</h3>
+    <ol>
+      <li>فایل‌های مدل را از <a href="https://huggingface.co/Systran/faster-whisper-large-v3/tree/main">huggingface.co/Systran/faster-whisper-large-v3</a> دانلود کنید: <code>model.bin</code>، <code>config.json</code>، <code>tokenizer.json</code>، <code>vocabulary.json</code>، <code>preprocessor_config.json</code>.</li>
+      <li>پوشه‌ای به نام <code>faster-whisper-large-v3</code> در مسیر نصب بسازید و فایل‌ها را داخلش بگذارید:</li>
+    </ol>
+    <pre>%LOCALAPPDATA%\Programs\ADOVE\faster-whisper-large-v3\model.bin</pre>
+    <p>یا با پایتون یک‌جا دانلود کنید:</p>
+    <pre>python -m pip install huggingface_hub
+python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-large-v3', local_dir=r'%LOCALAPPDATA%\Programs\ADOVE\faster-whisper-large-v3')"</pre>
+    <p><b>بررسی:</b> در تب «تنظیمات» ADOVE، کنار «موتور تبدیل» باید <span class="ok">آماده — Whisper large-v3</span> ببینید. اگر «مدل پیدا نشد» بود، مسیر و نام پوشه را چک کنید.</p>
+    <p>مدل روی کارت گرافیک NVIDIA سریع است. اگر کارت گرافیک نباشد، برنامه خودکار روی CPU کار می‌کند.</p>
+  </div>
+
+  <div class="card">
+    <h2>۴. مدل Ollama (اختیاری، برای بک‌اند محلی)</h2>
+    <p>بک‌اند پیش‌فرض «وب دیپ‌سیک (بدون کلید)» است و به Ollama نیاز ندارد. فقط اگر می‌خواهید جزوه روی کامپیوتر خودتان ساخته شود:</p>
+    <ol>
+      <li>Ollama ویندوز را از <a href="https://ollama.com/download/windows">ollama.com/download/windows</a> نصب کنید.</li>
+      <li>در CMD یا PowerShell این دستور را بزنید (حدود ۲٫۵ گیگابایت):</li>
+    </ol>
+    <pre>ollama pull qwen3.5:4b</pre>
+    <ol start="3">
+      <li>در تب «تنظیمات» ADOVE روی <b>روشن کردن اولما</b> بزنید.</li>
+      <li>در تب «جزوه»، بک‌اند را روی <b>مدل محلی Ollama</b> بگذارید.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>۵. بک‌اند وب دیپ‌سیک (بدون کلید API)</h2>
+    <ol>
+      <li>مرورگر Chrome نصب باشد.</li>
+      <li>اولین بار که جزوه با بک‌اند وب دیپ‌سیک ساخته شود، برنامه یک پنجره Chrome با پروفایل اختصاصی باز می‌کند:</li>
+    </ol>
+    <pre>%LOCALAPPDATA%\KeylessAgent\chrome-profile</pre>
+    <p>در همان پنجره وارد <a href="https://chat.deepseek.com">chat.deepseek.com</a> شوید. ورود ذخیره می‌ماند و دفعه بعد لازم نیست دوباره وارد شوید.</p>
+    <div class="note">این روش رابط وب دیپ‌سیک را خودکار می‌کند؛ ممکن است با شرایط استفاده دیپ‌سیک سازگار نباشد. اگر تغییر سایت دیپ‌سیک باعث خطا شد، بک‌اند «مدل محلی Ollama» را انتخاب کنید.</div>
+  </div>
+
+  <div class="card">
+    <h2>۶. فونت فارسی (برای ساخت PDF)</h2>
+    <p>فونت Vazirmatn را از <a href="https://github.com/rastikerdar/vazirmatn/releases">github.com/rastikerdar/vazirmatn/releases</a> دانلود و نصب کنید. فایل <code>Vazirmatn-Regular.ttf</code> (یا <code>Vazir.ttf</code>) باید در <code>C:\Windows\Fonts</code> یا پوشه فونت‌های کاربر باشد. بدون این فونت، PDF ممکن است درست ساخته نشود.</p>
+  </div>
+
+  <div class="card">
+    <h2>۷. بررسی نهایی</h2>
+    <ol>
+      <li>ADOVE را از میانبر دسکتاپ باز کنید.</li>
+      <li>تب «تنظیمات»: وضعیت اولما، مدل‌های نصب‌شده و «موتور تبدیل» را ببینید.</li>
+      <li>تب «جزوه»: پوشه جلسه‌ها یا فایل صوتی را انتخاب کنید و با «تغییر پوشه خروجی» محل ذخیره HTML و PDF را تعیین کنید. خروجی فقط در همان پوشه ذخیره می‌شود.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>رفع اشکال</h2>
+    <table>
+      <tr><th>مشکل</th><th>راه حل</th></tr>
+      <tr><td><code>python</code> پیدا نشد</td><td>پایتون را با تیک Add python.exe to PATH نصب کنید و ADOVE را دوباره باز کنید.</td></tr>
+      <tr><td>«کتابخانه faster-whisper نصب نیست»</td><td>دستور pip بخش ۲ را اجرا کنید.</td></tr>
+      <tr><td>«مدل پیدا نشد» در تنظیمات</td><td>پوشه <code>faster-whisper-large-v3</code> را کنار <code>adove_cli</code> در مسیر نصب بگذارید.</td></tr>
+      <tr><td>PDF ساخته نشد</td><td>فونت Vazirmatn را نصب کنید.</td></tr>
+      <tr><td>بک‌اند وب خطا داد</td><td>در پنجره Chrome وارد chat.deepseek.com شوید یا بک‌اند مدل محلی را انتخاب کنید.</td></tr>
+      <tr><td>دانلود از HuggingFace خطا داد</td><td>مدل را دستی از لینک بخش ۳ دانلود و در پوشه مدل کپی کنید.</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

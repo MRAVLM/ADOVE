@@ -11,6 +11,12 @@
 
 ---
 
+## 📥 دانلود و نصب (ویندوز)
+
+- نصب‌کننده: از صفحه [Releases](https://github.com/MRAVLM/ADOVE/releases/latest) فایل `ADOVE-Setup-3.5.0.exe` را دانلود و اجرا کنید.
+- راهنمای نصب مدل‌ها (Whisper large-v3، Ollama، پایتون و فونت): [`docs/INSTALL_MODELS_FA.md`](docs/INSTALL_MODELS_FA.md) (نسخه HTML هم کنار برنامه نصب می‌شود).
+- مدل‌ها داخل نصب‌کننده نیستند و یک بار باید نصب شوند.
+
 ## ✨ چه کاری می‌کند
 
 1. **دانلود صوت** جلسه Adobe Connect (`vcd` یا `AdobeConnectDownloader`).
