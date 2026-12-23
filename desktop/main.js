@@ -49,7 +49,7 @@ function createWindow() {
     backgroundColor: '#08101e',
     title: 'ADOVE',
     autoHideMenuBar: true,
-    icon: path.join(BASE, 'src', 'AdobeConnectDownloader', 'adoveh.ico'),
+    icon: path.join(__dirname, 'logo.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -71,6 +71,8 @@ function createWindow() {
 
   win.loadFile(path.join(__dirname, 'index.html'));
 }
+
+app.setAppUserModelId('com.mravlm.adove');
 
 app.whenReady().then(() => {
   createWindow();
