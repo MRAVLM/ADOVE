@@ -388,23 +388,23 @@ async function refreshEngine() {
   const whisper = !!(state.appInfo && state.appInfo.hasModel);
   $('engineState').textContent = whisper ? 'Whisper large-v3: آماده' : 'Whisper large-v3: نصب نیست';
 
+  const tinyReady = !!(info.installed && info.ready && info.ready_auto && info.ready_en);
   let tinyText;
   if (!info.installed) {
     tinyText = 'TinyASR: نصب نیست — با یک کلیک نصب می‌شود';
-  } else if (info.ready) {
-    tinyText = 'TinyASR: آماده' + (info.version ? ' — ' + info.version : '');
+  } else if (tinyReady) {
+    tinyText = 'TinyASR: آماده (فارسی و انگلیسی)' + (info.version ? ' — ' + info.version : '');
   } else {
-    tinyText = 'TinyASR: بسته نصب است ولی مدل فارسی دانلود نشده';
+    tinyText = 'TinyASR: بسته نصب است ولی مدل‌ها کامل نیستند';
   }
   $('tinyState').textContent = tinyText;
 
-  const tinyReady = !!(info.installed && info.ready);
   const needBox = state.engine !== 'whisper' && !tinyReady;
   $('tinyBox').hidden = !needBox;
   if (needBox) {
     $('tinyBoxText').textContent = info.installed
-      ? 'مدل TinyASR دانلود نشده است. با یک کلیک از اینترنت دانلود می‌شود (حدود ۴۰ مگابایت).'
-      : 'موتور TinyASR نصب نیست. با یک کلیک نصب و مدل فارسی دانلود می‌شود (حدود ۴۲ مگابایت).';
+      ? 'مدل‌های TinyASR (فارسی و انگلیسی) کامل نیستند. با یک کلیک از اینترنت دانلود می‌شوند (حدود ۸۰ مگابایت).'
+      : 'موتور TinyASR نصب نیست. با یک کلیک نصب و مدل‌های فارسی و انگلیسی دانلود می‌شوند (حدود ۸۰ مگابایت).';
     $('tinyBoxProg').hidden = true;
   }
   if (!state.engineJob) {
@@ -423,8 +423,8 @@ async function installTiny() {
   $('tinyBox').hidden = false;
   $('tinyBoxProg').hidden = false;
   $('tinyBoxBar').style.width = '2%';
-  $('tinyBoxText').textContent = 'در حال دانلود و نصب موتور TinyASR…';
-  log('شروع نصب موتور TinyASR (بسته aioasr و مدل فارسی)…', settingsLog);
+  $('tinyBoxText').textContent = 'در حال دانلود و نصب موتور TinyASR (فارسی و انگلیسی)…';
+  log('شروع نصب موتور TinyASR (بسته aioasr و مدل‌های فارسی و انگلیسی)…', settingsLog);
   await window.adove.engineInstall({ jobId });
   state.engineJob = null;
   await refreshEngine();

@@ -44,12 +44,12 @@ if ($LASTEXITCODE -ne 0) {
 
 # ---- 2b. TinyASR model (small and fast) ----
 Write-Host ''
-Write-Host 'TinyASR is the fast, small speech engine (~40 MB model, runs on CPU).' -ForegroundColor Cyan
-$tinyAnswer = Read-Host 'Download TinyASR Persian model now? [y/N]'
+Write-Host 'TinyASR is the fast, small speech engine (~40 MB Persian + ~32 MB English, runs on CPU).' -ForegroundColor Cyan
+$tinyAnswer = Read-Host 'Download TinyASR Persian and English models now? [y/N]'
 if ($tinyAnswer -match '^(y|yes|بله)$') {
-  & $pyExe @prefix -m aioasr download fa --detect
+  & $pyExe @prefix -m aioasr download fa en --detect
   if ($LASTEXITCODE -eq 0) {
-    Write-Host 'TinyASR model downloaded.' -ForegroundColor Green
+    Write-Host 'TinyASR models downloaded.' -ForegroundColor Green
   } else {
     Write-Host 'TinyASR download did not finish. You can also use the download button inside ADOVE.' -ForegroundColor Yellow
   }

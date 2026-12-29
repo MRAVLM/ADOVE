@@ -6,7 +6,7 @@
 
 دستورها:
     python tinyasr_setup.py status     # وضعیت نصب و مدل‌ها (خط STATUS {...})
-    python tinyasr_setup.py install    # نصب بسته و دانلود مدل فارسی و تشخیص زبان
+    python tinyasr_setup.py install    # نصب بسته و دانلود مدل‌های فارسی و انگلیسی و تشخیص زبان
 """
 from __future__ import annotations
 
@@ -32,8 +32,10 @@ if str(CLI_ROOT) not in sys.path:
 PACKAGE = "aioasr"
 # مدل هر زبان. fa مدل اختصاصی فارسی است؛ برای بقیه مدل پیش‌فرض aioasr.
 LANG_MODELS = {"fa": "fa", "fa-ir": "fa", "persian": "fa", "en": "en-es-it-pt"}
-# مدل‌هایی که دکمه «دانلود موتور TinyASR» نصب می‌کند (حدود ۴۲ مگابایت).
-INSTALL_MODELS = ["fa"]
+# مدل‌هایی که دکمه «دانلود موتور TinyASR» نصب می‌کند:
+# فارسی (حدود ۴۰ مگابایت) + انگلیسی/اسپانیایی/ایتالیایی/پرتغالی (حدود ۳۲ مگابایت)
+# همراه با مدل تشخیص خودکار زبان (۴ مگابایت).
+INSTALL_MODELS = ["fa", "en-es-it-pt"]
 
 
 def say(message: str) -> None:
@@ -187,9 +189,9 @@ def install(config: dict | None = None) -> int:
     asyncio.run(_download_models(config, INSTALL_MODELS))
     pct(95)
     info = status(config)
-    if not info.get("ready"):
-        raise RuntimeError("مدل TinyASR کامل نشد. فضای دیسک و اتصال اینترنت را بررسی کنید.")
-    say("موتور TinyASR آماده شد.")
+    if not (info.get("ready") and info.get("ready_en") and info.get("ready_auto")):
+        raise RuntimeError("مدل‌های TinyASR کامل نشد. فضای دیسک و اتصال اینترنت را بررسی کنید.")
+    say("موتور TinyASR آماده شد (فارسی و انگلیسی).")
     print("RESULT " + json.dumps(info, ensure_ascii=False), flush=True)
     pct(100)
     return 0
