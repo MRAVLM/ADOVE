@@ -1,0 +1,598 @@
+package ir.mravlm.adove;
+
+import android.content.Context;
+import android.webkit.CookieManager;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * استخراج خودکار صوت از ضبط کلاس Adobe Connect.
+ * بسته ضبط از آدرس https://host/&lt;id&gt;/output/&lt;id&gt;.zip?download=zip گرفته می‌شود.
+ * در بسته، فایل‌های cameraVoip*.flv صدای کلاس را دارند (Nellymoser / AAC / MP3).
+ * صدای Nellymoser با NellymoserDecoder و بقیه با MediaCodec گوشی رمزگشایی می‌شوند
+ * و در پایان یک فایل WAV یکپارچه ۱۶ کیلوهرتز مونو ساخته می‌شود.
+ */
+final class AdobeConnectExtractor {
+
+    static final class AuthNeededException extends IOException {
+        AuthNeededException(String message) {
+            super(message);
+        }
+    }
+
+    interface Progress {
+        void onProgress(int percent, String note) throws Exception;
+    }
+
+    private static final String[] AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac", ".mp4"};
+
+    private AdobeConnectExtractor() {
+    }
+
+    static String normalizeUrl(String raw) {
+        String url = raw == null ? "" : raw.trim();
+        if (url.isEmpty()) {
+            return url;
+        }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "https://" + url;
+        }
+        return url;
+    }
+
+    static boolean isDirectAudioUrl(String url) {
+        try {
+            URL u = new URL(normalizeUrl(url));
+            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+            for (String ext : AUDIO_EXT) {
+                if (path.endsWith(ext)) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    /** session موجود در خود لینک کلاس (پارامتر session=...). */
+    static String sessionToken(String url) {
+        try {
+            URL u = new URL(normalizeUrl(url));
+            String query = u.getQuery();
+            if (query == null) {
+                return "";
+            }
+            for (String part : query.split("&")) {
+                int eq = part.indexOf('=');
+                if (eq > 0 && part.substring(0, eq).equalsIgnoreCase("session")) {
+                    return part.substring(eq + 1);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    /** مقدار کوکی BREEZESESSION از WebView (بعد از ورود کاربر در ConnectActivity). */
+    static String cookieSession(Context context, String url) {
+        try {
+            String cookie = CookieManager.getInstance().getCookie(normalizeUrl(url));
+            if (cookie == null) {
+                return "";
+            }
+            for (String part : cookie.split(";")) {
+                String item = part.trim();
+                int eq = item.indexOf('=');
+                if (eq > 0 && item.substring(0, eq).equalsIgnoreCase("BREEZESESSION")) {
+                    return item.substring(eq + 1);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    /** آدرس بسته ضبط برای یک لینک کلاس Adobe Connect. */
+    static String zipUrl(String link, String token) throws IOException {
+        String url = normalizeUrl(link);
+        URL u;
+        try {
+            u = new URL(url);
+        } catch (Exception e) {
+            throw new IOException("لینک کلاس معتبر نیست.");
+        }
+        String port = u.getPort() > 0 ? ":" + u.getPort() : "";
+        String base = u.getProtocol() + "://" + u.getHost() + port;
+        String id = null;
+        String[] parts = u.getPath() == null ? new String[0] : u.getPath().split("/");
+        for (String part : parts) {
+            if (part == null || part.isEmpty()) {
+                continue;
+            }
+            if (part.matches("p?[A-Za-z0-9_-]{4,}")) {
+                id = part;
+            }
+        }
+        if (id == null) {
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String part = parts[i];
+                if (part != null && !part.isEmpty() && !"output".equalsIgnoreCase(part)) {
+                    id = part;
+                    break;
+                }
+            }
+        }
+        if (id == null) {
+            throw new IOException("شناسه کلاس از لینک خوانده نشد.");
+        }
+        String zip = base + "/" + id + "/output/" + id + ".zip?download=zip";
+        String t = token == null ? "" : token.trim();
+        if (!t.isEmpty()) {
+            zip += "&session=" + URLEncoder.encode(t, "UTF-8");
+        }
+        return zip;
+    }
+
+    static File extract(Context context, String link, String token, File workDir,
+                        Progress progress, AtomicBoolean cancel) throws Exception {
+        String pageUrl = normalizeUrl(link);
+        String zip = zipUrl(pageUrl, token);
+        File dir = new File(workDir, "ac-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()));
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new IOException("ساخت پوشه موقت ممکن نشد.");
+        }
+        List<File> flvs = new ArrayList<>();
+        List<File> audios = new ArrayList<>();
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(zip);
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(120000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) ADOVE-mobile");
+            conn.setRequestProperty("Referer", pageUrl);
+            int code = conn.getResponseCode();
+            if (code == 401 || code == 403) {
+                throw new AuthNeededException("دسترسی به بسته کلاس بدون ورود ممکن نیست (کد " + code + ")");
+            }
+            if (code < 200 || code >= 300) {
+                throw new IOException("دریافت بسته کلاس ناموفق بود (کد " + code + ")");
+            }
+            long total = conn.getContentLengthLong();
+            String contentType = conn.getContentType() == null ? "" : conn.getContentType().toLowerCase(Locale.ROOT);
+            if (contentType.contains("text/html")) {
+                throw new AuthNeededException("کلاس به ورود نیاز دارد.");
+            }
+            progress.onProgress(2, "دریافت بسته ضبط کلاس…");
+            InputStream in = new BufferedInputStream(conn.getInputStream(), 131072);
+            in.mark(16);
+            byte[] magic = new byte[4];
+            int read = 0;
+            int nMagic;
+            while (read < 4 && (nMagic = in.read(magic, read, 4 - read)) > 0) {
+                read += nMagic;
+            }
+            if (read < 4 || magic[0] != 'P' || magic[1] != 'K') {
+                String head = new String(magic, 0, Math.max(0, read), StandardCharsets.ISO_8859_1);
+                if (head.toLowerCase(Locale.ROOT).contains("<")) {
+                    throw new AuthNeededException("کلاس به ورود نیاز دارد.");
+                }
+                throw new IOException("پاسخ سرور بسته ضبط نبود. لینک کلاس را بررسی کنید.");
+            }
+            in.reset();
+            long done = 0;
+            long lastReport = 0;
+            int index = 0;
+            try (ZipInputStream zipIn = new ZipInputStream(in)) {
+                ZipEntry entry;
+                while ((entry = zipIn.getNextEntry()) != null) {
+                    if (cancel != null && cancel.get()) {
+                        throw new IOException("استخراج صوت لغو شد.");
+                    }
+                    String name = entry.getName();
+                    if (name == null || entry.isDirectory()) {
+                        continue;
+                    }
+                    name = name.replace('\\', '/');
+                    int slash = name.lastIndexOf('/');
+                    String baseName = (slash >= 0 ? name.substring(slash + 1) : name);
+                    String lower = baseName.toLowerCase(Locale.ROOT);
+                    boolean isFlv = lower.endsWith(".flv") && !lower.startsWith("screenshare");
+                    boolean isAudio = false;
+                    for (String ext : AUDIO_EXT) {
+                        if (lower.endsWith(ext)) {
+                            isAudio = true;
+                            break;
+                        }
+                    }
+                    if (!isFlv && !isAudio) {
+                        // بقیه فایل‌ها (اسکرین‌شیر، XML، PDF و…) را ذخیره نمی‌کنیم.
+                        done += drain(zipIn, cancel, null);
+                        report(progress, done, total, lastReport, "دریافت بسته ضبط کلاس");
+                        lastReport = done;
+                        continue;
+                    }
+                    File out = new File(dir, (index++) + "-" + baseName);
+                    try (OutputStream os = new FileOutputStream(out)) {
+                        byte[] buffer = new byte[131072];
+                        int n;
+                        while ((n = zipIn.read(buffer)) > 0) {
+                            if (cancel != null && cancel.get()) {
+                                throw new IOException("استخراج صوت لغو شد.");
+                            }
+                            os.write(buffer, 0, n);
+                            done += n;
+                            if (done - lastReport > 524288) {
+                                lastReport = done;
+                                report(progress, done, total, lastReport, "دریافت بسته ضبط کلاس");
+                            }
+                        }
+                    }
+                    if (isFlv) {
+                        flvs.add(out);
+                    } else {
+                        audios.add(out);
+                    }
+                    report(progress, done, total, lastReport, "دریافت بسته ضبط کلاس");
+                }
+            }
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+
+        if (cancel != null && cancel.get()) {
+            throw new IOException("استخراج صوت لغو شد.");
+        }
+        if (flvs.isEmpty() && audios.isEmpty()) {
+            throw new IOException("در بسته کلاس فایل صوتی پیدا نشد.");
+        }
+        Collections.sort(flvs, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return compareNatural(nameKey(a.getName()), nameKey(b.getName()));
+            }
+        });
+        File wav = new File(workDir, "connect-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".wav");
+        WavWriter writer = new WavWriter(wav);
+        int decoded = 0;
+        try {
+            int doneFiles = 0;
+            for (File flv : flvs) {
+                if (cancel != null && cancel.get()) {
+                    throw new IOException("استخراج صوت لغو شد.");
+                }
+                doneFiles++;
+                int pct = 45 + doneFiles * 40 / Math.max(1, flvs.size() + audios.size());
+                progress.onProgress(Math.min(89, pct), "تبدیل صوت کلاس به متن (فایل " + doneFiles + ")…");
+                try {
+                    if (decodeFlvAudio(flv, writer, cancel)) {
+                        decoded++;
+                    }
+                } catch (Exception e) {
+                    // یک فایل خراب نباید کل کار را متوقف کند.
+                }
+                flv.delete();
+            }
+            for (File audio : audios) {
+                if (cancel != null && cancel.get()) {
+                    throw new IOException("استخراج صوت لغو شد.");
+                }
+                doneFiles++;
+                int pct = 45 + doneFiles * 40 / Math.max(1, flvs.size() + audios.size());
+                progress.onProgress(Math.min(89, pct), "تبدیل صوت کلاس به متن (فایل " + doneFiles + ")…");
+                try {
+                    AudioDecoder.decode(audio, (samples, startSample) -> writer.write(samples, samples.length));
+                    decoded++;
+                } catch (Exception e) {
+                    // فایل بدون صوت یا کدک ناشناخته رد می‌شود.
+                }
+                audio.delete();
+            }
+        } finally {
+            writer.close();
+        }
+        if (decoded == 0 || writer.dataBytes() < 3200) {
+            wav.delete();
+            throw new IOException("صوتی در ضبط کلاس پیدا نشد یا کدک آن پشتیبانی نمی‌شود.");
+        }
+        return wav;
+    }
+
+    private static String nameKey(String fileName) {
+        int dash = fileName.indexOf('-');
+        String base = dash >= 0 ? fileName.substring(dash + 1) : fileName;
+        return base;
+    }
+
+    private static int compareNatural(String a, String b) {
+        List<Long> na = numbers(a);
+        List<Long> nb = numbers(b);
+        if (!na.isEmpty() && !nb.isEmpty() && !na.get(0).equals(nb.get(0))) {
+            return na.get(0).compareTo(nb.get(0));
+        }
+        int n = Math.min(na.size(), nb.size());
+        for (int i = 0; i < n; i++) {
+            int c = na.get(i).compareTo(nb.get(i));
+            if (c != 0) {
+                return c;
+            }
+        }
+        return a.compareTo(b);
+    }
+
+    private static List<Long> numbers(String text) {
+        List<Long> out = new ArrayList<>();
+        Matcher m = Pattern.compile("\\d+").matcher(text);
+        while (m.find()) {
+            try {
+                out.add(Long.parseLong(m.group()));
+            } catch (Exception ignored) {
+            }
+        }
+        return out;
+    }
+
+    private static void report(Progress progress, long done, long total, long lastReport, String label) throws Exception {
+        if (total > 0) {
+            int pct = (int) Math.min(44, done * 44 / total);
+            progress.onProgress(Math.max(2, pct), label + ": " + (done / (1024 * 1024)) + " از " + (total / (1024 * 1024)) + " مگابایت");
+        }
+    }
+
+    private static long drain(InputStream in, AtomicBoolean cancel, OutputStream out) throws IOException {
+        byte[] buffer = new byte[131072];
+        long total = 0;
+        int n;
+        while ((n = in.read(buffer)) > 0) {
+            if (cancel != null && cancel.get()) {
+                throw new IOException("استخراج صوت لغو شد.");
+            }
+            if (out != null) {
+                out.write(buffer, 0, n);
+            }
+            total += n;
+        }
+        return total;
+    }
+
+    /** یک FLV صوتی را رمزگشایی و در WAV می‌نویسد. true اگر صدا داشت. */
+    private static boolean decodeFlvAudio(File flv, WavWriter writer, AtomicBoolean cancel) throws Exception {
+        RandomAccessFile raf = new RandomAccessFile(flv, "r");
+        try {
+            byte[] head = new byte[13];
+            if (raf.length() < 13) {
+                return false;
+            }
+            raf.readFully(head);
+            if (head[0] != 'F' || head[1] != 'L' || head[2] != 'V') {
+                return false;
+            }
+            long dataOffset = ((head[5] & 0xFFL) << 24) | ((head[6] & 0xFFL) << 16) | ((head[7] & 0xFFL) << 8) | (head[8] & 0xFFL);
+            raf.seek(dataOffset + 4);
+            int soundFormat = -1;
+            int sampleRate = 16000;
+            boolean nelly = false;
+            NellymoserDecoder decoder = null;
+            float[] samples = new float[NellymoserDecoder.SAMPLES];
+            boolean any = false;
+            byte[] tagHeader = new byte[11];
+            while (raf.getFilePointer() + 11 <= raf.length()) {
+                if (cancel != null && cancel.get()) {
+                    throw new IOException("استخراج صوت لغو شد.");
+                }
+                raf.readFully(tagHeader);
+                int type = tagHeader[0] & 0xFF;
+                int size = ((tagHeader[1] & 0xFF) << 16) | ((tagHeader[2] & 0xFF) << 8) | (tagHeader[3] & 0xFF);
+                long next = raf.getFilePointer() + size + 4L;
+                if (size <= 0 || next > raf.length()) {
+                    break;
+                }
+                if (type != 8) {
+                    raf.seek(next);
+                    continue;
+                }
+                int first = raf.read();
+                if (first < 0) {
+                    break;
+                }
+                int payload = size - 1;
+                if (soundFormat < 0) {
+                    soundFormat = (first >> 4) & 0x0F;
+                    if (soundFormat == 4 || soundFormat == 6) {
+                        nelly = true;
+                        sampleRate = 16000;
+                    } else if (soundFormat == 5) {
+                        nelly = true;
+                        sampleRate = 8000;
+                    } else if (soundFormat == 10) {
+                        // AAC: MediaCodec
+                        raf.seek(0);
+                        return decodeWithMediaCodec(flv, writer);
+                    } else if (soundFormat == 2 || soundFormat == 14) {
+                        raf.seek(0);
+                        return decodeWithMediaCodec(flv, writer);
+                    } else {
+                        return false;
+                    }
+                    decoder = new NellymoserDecoder();
+                }
+                if (!nelly) {
+                    return decodeWithMediaCodec(flv, writer);
+                }
+                if (payload >= 64) {
+                    byte[] data = new byte[payload];
+                    raf.readFully(data);
+                    int blocks = payload / 64;
+                    for (int b = 0; b < blocks; b++) {
+                        decoder.decodeBlock(data, b * 64, samples, 0);
+                        if (sampleRate == 16000) {
+                            writer.write(samples, NellymoserDecoder.SAMPLES);
+                        } else {
+                            writer.writeUpsample8k(samples, NellymoserDecoder.SAMPLES);
+                        }
+                        any = true;
+                    }
+                    if (cancel != null && cancel.get()) {
+                        throw new IOException("استخراج صوت لغو شد.");
+                    }
+                }
+                raf.seek(next);
+            }
+            return any;
+        } finally {
+            raf.close();
+        }
+    }
+
+    private static boolean decodeWithMediaCodec(File flv, final WavWriter writer) throws Exception {
+        final int[] count = {0};
+        AudioDecoder.decode(flv, (samples, startSample) -> {
+            writer.write(samples, samples.length);
+            count[0]++;
+        });
+        return count[0] > 0;
+    }
+
+    /** نویسنده WAV ۱۶ کیلوهرتز مونو ۱۶ بیتی. */
+    static final class WavWriter implements Closeable {
+        private final RandomAccessFile raf;
+        private final byte[] tmp = new byte[65536];
+        private long dataBytes;
+        private boolean hasLast8k;
+        private float last8k;
+
+        WavWriter(File file) throws IOException {
+            raf = new RandomAccessFile(file, "rw");
+            raf.setLength(0);
+            raf.write(new byte[44]);
+        }
+
+        void write(float[] samples, int length) throws IOException {
+            int full = length / 2;
+            int idx = 0;
+            for (int part = 0; part < 2; part++) {
+                int n = part == 0 ? full : length - full;
+                int start = part == 0 ? 0 : full;
+                for (int i = 0; i < n; i++) {
+                    float v = samples[start + i];
+                    int s = (int) Math.round(v * 32768.0);
+                    if (s > 32767) {
+                        s = 32767;
+                    } else if (s < -32768) {
+                        s = -32768;
+                    }
+                    tmp[idx++] = (byte) (s & 0xFF);
+                    tmp[idx++] = (byte) ((s >> 8) & 0xFF);
+                    if (idx == tmp.length) {
+                        raf.write(tmp, 0, idx);
+                        dataBytes += idx;
+                        idx = 0;
+                    }
+                }
+            }
+            if (idx > 0) {
+                raf.write(tmp, 0, idx);
+                dataBytes += idx;
+            }
+        }
+
+        /** ورودی ۸ کیلوهرتز را ساده (خطی) به ۱۶ کیلوهرتز تبدیل و ذخیره می‌کند. */
+        void writeUpsample8k(float[] samples, int length) throws IOException {
+            if (length <= 0) {
+                return;
+            }
+            float[] out = new float[length * 2];
+            int o = 0;
+            if (hasLast8k) {
+                out[o++] = (last8k + samples[0]) * 0.5f;
+                out[o++] = samples[0];
+            } else {
+                out[o++] = samples[0];
+            }
+            for (int i = 0; i + 1 < length; i++) {
+                out[o++] = (samples[i] + samples[i + 1]) * 0.5f;
+                out[o++] = samples[i + 1];
+            }
+            if (o < out.length) {
+                o--;
+            }
+            last8k = samples[length - 1];
+            hasLast8k = true;
+            float[] trimmed = new float[o];
+            System.arraycopy(out, 0, trimmed, 0, o);
+            write(trimmed, o);
+        }
+
+        long dataBytes() {
+            return dataBytes;
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                raf.seek(0);
+                ByteArrayOutputStream header = new ByteArrayOutputStream(44);
+                writeAscii(header, "RIFF");
+                writeLe32(header, (int) Math.min(0xFFFFFFFFL, 36 + dataBytes));
+                writeAscii(header, "WAVE");
+                writeAscii(header, "fmt ");
+                writeLe32(header, 16);
+                writeLe16(header, 1);
+                writeLe16(header, 1);
+                writeLe32(header, 16000);
+                writeLe32(header, 32000);
+                writeLe16(header, 2);
+                writeLe16(header, 16);
+                writeAscii(header, "data");
+                writeLe32(header, (int) Math.min(0xFFFFFFFFL, dataBytes));
+                raf.write(header.toByteArray());
+            } finally {
+                raf.close();
+            }
+        }
+
+        private static void writeAscii(ByteArrayOutputStream out, String text) {
+            byte[] b = text.getBytes(StandardCharsets.ISO_8859_1);
+            out.write(b, 0, b.length);
+        }
+
+        private static void writeLe16(ByteArrayOutputStream out, int v) {
+            out.write(v & 0xFF);
+            out.write((v >> 8) & 0xFF);
+        }
+
+        private static void writeLe32(ByteArrayOutputStream out, int v) {
+            out.write(v & 0xFF);
+            out.write((v >> 8) & 0xFF);
+            out.write((v >> 16) & 0xFF);
+            out.write((v >> 24) & 0xFF);
+        }
+    }
+}

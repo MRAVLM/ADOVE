@@ -277,7 +277,7 @@ final class NotesHtml {
         body.append("</div>");
         body.append("<div class=\"cover-points\"><h2>جزوه ساده آفلاین</h2><ul>")
                 .append("<li>این جزوه بدون مدل زبانی و مستقیم از متن پیاده‌سازی ساخته شده است.</li>")
-                .append("<li>برای جزوه کامل‌تر، بک‌اند وب دیپ‌سیک یا اولما را انتخاب کنید.</li>")
+                .append("<li>برای جزوه کامل‌تر، بک‌اند وب دیپ‌سیک را انتخاب کنید.</li>")
                 .append("</ul></div>");
         body.append("</div>");
 

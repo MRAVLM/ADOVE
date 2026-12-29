@@ -155,6 +155,8 @@ public class DeepSeekActivity extends Activity {
         statusView = findViewById(R.id.dsStatus);
         reloadButton = findViewById(R.id.dsReload);
         Button closeButton = findViewById(R.id.dsClose);
+        TextView footer = findViewById(R.id.footerLink);
+        footer.setOnClickListener(v -> FileStore.openUrl(this, "https://github.com/MRAVLM"));
         webView = findViewById(R.id.dsWebView);
 
         Intent intent = getIntent();

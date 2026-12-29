@@ -110,19 +110,26 @@ source .venv/bin/activate
 
 پوشه `mobile/` نسخه اندروید ADOVE است (جاوا، بدون Gradle؛ خروجی APK امضاشده):
 
+- ظاهر **liquid glass** (شیشه‌ای مات با بلور، گوشه‌های نرم، حاشیه‌های روشن، پس‌زمینه گرادیانی و انیمیشن‌های نرم)
 - پردازش صوت **لوکال روی گوشی** با Whisper (sherpa-onnx) و دانلود خودکار مدل
 - تصحیح املایی آفلاین با همان دیکشنری دسکتاپ
-- ساخت جزوه با **وب دیپ‌سیک بدون کلید API** در WebView (سبک KeylessAgent)، اولما، یا جزوه ساده آفلاین
+- ساخت جزوه با **وب دیپ‌سیک بدون کلید API** در WebView (سبک KeylessAgent) یا جزوه ساده آفلاین (اولما حذف شد)
+- **استخراج خودکار صوت کلاس‌های Adobe Connect** از لینک کلاس (بسته ضبط را می‌گیرد، صدای `cameraVoip` را رمزگشایی می‌کند؛ اگر کلاس ورود بخواهد پنجره ورود باز می‌شود)
 - ساخت PDF با موتور چاپ WebView و فونت وزیرمتن داخل APK؛ ذخیره در `Downloads/ADOVE`
+- قانون واحد دانلود: هر چیزی که دانلود شد (مدل یا صوت لینک) تا وقتی حذف نشود دکمه دانلود ندارد و به جای آن دکمه حذف نشان داده می‌شود
+- رفع کرش «ساخت جزوه» (ساخت PDF WebView دیگر برنامه را نمی‌بندد) و ثبت خطا در `ADOVE-crash.txt`
+- فوتر «ساخته شده توسط MRAVLM» با لینک <https://github.com/MRAVLM> در همه صفحه‌ها؛ آیکون بدون پس‌زمینه اضافه
 
-فایل آماده: [`mobile/dist/ADOVE-Mobile-4.0.0-mobile.apk`](mobile/dist/ADOVE-Mobile-4.0.0-mobile.apk)
-دانلود مستقیم از ریلیز: [v4.0.0-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.0.0-mobile/ADOVE-Mobile-4.0.0-mobile.apk)
+فایل آماده: [`mobile/dist/ADOVE-Mobile-4.1.0-mobile.apk`](mobile/dist/ADOVE-Mobile-4.1.0-mobile.apk)
+دانلود مستقیم از ریلیز: [v4.1.0-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.1.0-mobile/ADOVE-Mobile-4.1.0-mobile.apk)
 
 SHA256 فایل APK:
 
 ```
-d708a81160b33e32fe1fddd0c8bf69cd3ff5330f3f31816ffdc02148562c6077
+7b3a68ae3f793e3bae322269aa98f59300fbe35d808b523812573d17f6511fcf
 ```
+
+> ✅ این برنامه خطر ندارد. هشدارهایی که برنامه‌های دیگر (مثل Play Protect یا مرورگرها) نشان می‌دهند به خاطر غیررسمی بودن و نصب مستقیم این برنامه است.
 
 راهنما، محدودیت‌ها و ساخت از منبع: [`mobile/README.md`](mobile/README.md)
 

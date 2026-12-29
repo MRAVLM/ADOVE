@@ -11,7 +11,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -51,6 +55,7 @@ public class MainActivity extends Activity {
     private static final int REQ_TEXT = 102;
     private static final int REQ_DEEPSEEK = 103;
     private static final int REQ_LOGIN = 104;
+    private static final int REQ_CONNECT = 105;
     private static final int REQ_PERMISSION = 55;
 
     private AppPrefs prefs;
@@ -61,6 +66,7 @@ public class MainActivity extends Activity {
 
     private volatile boolean running;
     private volatile CompletableFuture<String> pendingDeepSeek;
+    private volatile CompletableFuture<Boolean> pendingConnect;
 
     private String selectedAudioUri;
     private String selectedAudioName;
@@ -79,8 +85,6 @@ public class MainActivity extends Activity {
     private EditText courseInput;
     private EditText profInput;
     private EditText linkInput;
-    private EditText ollamaUrl;
-    private EditText ollamaModel;
     private ProgressBar progressBar;
     private ProgressBar modelProgress;
     private TextView audioName;
@@ -101,6 +105,10 @@ public class MainActivity extends Activity {
     private Button btnOpen;
     private Button btnShare;
     private Button btnPickAudio;
+    private Button btnDeleteModel;
+    private Button btnDeleteAudio;
+    private TextView footerLink;
+    private ViewGroup content;
 
     /** ورودی‌های ثابت‌شده روی نخ اصلی برای اجرای کار در نخ پس‌زمینه. */
     private static final class Inputs {
@@ -110,8 +118,6 @@ public class MainActivity extends Activity {
         String backend;
         String language;
         String modelKey;
-        String ollamaUrl;
-        String ollamaModel;
         String audioUri;
         String audioName;
         File audioFile;
@@ -131,8 +137,6 @@ public class MainActivity extends Activity {
         courseInput = findViewById(R.id.courseInput);
         profInput = findViewById(R.id.profInput);
         linkInput = findViewById(R.id.linkInput);
-        ollamaUrl = findViewById(R.id.ollamaUrl);
-        ollamaModel = findViewById(R.id.ollamaModel);
         progressBar = findViewById(R.id.progressBar);
         modelProgress = findViewById(R.id.modelProgress);
         audioName = findViewById(R.id.audioName);
@@ -149,22 +153,42 @@ public class MainActivity extends Activity {
         btnCancel = findViewById(R.id.btnCancel);
         btnDownloadModel = findViewById(R.id.btnDownloadModel);
         btnDownloadLink = findViewById(R.id.btnDownloadLink);
+        btnDeleteModel = findViewById(R.id.btnDeleteModel);
+        btnDeleteAudio = findViewById(R.id.btnDeleteAudio);
         btnDeepSeekLogin = findViewById(R.id.btnDeepSeekLogin);
         btnOpen = findViewById(R.id.btnOpen);
         btnShare = findViewById(R.id.btnShare);
         btnPickAudio = findViewById(R.id.btnPickAudio);
+        footerLink = findViewById(R.id.footerLink);
+        content = findViewById(R.id.content);
 
-        backendSpinner.setSelection(prefs.getInt("backend", 0));
+        int savedBackend = prefs.getInt("backend", 0);
+        if (savedBackend < 0 || savedBackend > 2) {
+            savedBackend = 0;
+        }
+        backendSpinner.setSelection(savedBackend);
         langSpinner.setSelection(prefs.getInt("lang", 0));
         modelSpinner.setSelection(prefs.getInt("model", 0));
         titleInput.setText(prefs.getString("title", ""));
         courseInput.setText(prefs.getString("course", ""));
         profInput.setText(prefs.getString("prof", ""));
-        ollamaUrl.setText(prefs.getString("ollama_url", "http://192.168.1.10:11434"));
-        ollamaModel.setText(prefs.getString("ollama_model", "qwen3.5:4b"));
+        footerLink.setOnClickListener(v -> FileStore.openUrl(this, "https://github.com/MRAVLM"));
+        modelSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                updateEngineStatus();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+        CrashLog.install(this);
+        setupPressAnimations();
 
         btnPickAudio.setOnClickListener(v -> pickAudio());
         btnDownloadLink.setOnClickListener(v -> startLinkDownload());
+        btnDeleteAudio.setOnClickListener(v -> startAudioDelete());
         btnMake.setOnClickListener(v -> {
             if (selectedAudioUri == null && selectedAudioFile == null) {
                 toast("اول فایل صوتی جلسه را انتخاب کنید (یا صوت را از لینک دانلود کنید).");
@@ -185,6 +209,7 @@ public class MainActivity extends Activity {
             setStatus("در حال توقف…");
         });
         btnDownloadModel.setOnClickListener(v -> startModelInstall());
+        btnDeleteModel.setOnClickListener(v -> startModelDelete());
         btnDeepSeekLogin.setOnClickListener(v -> openDeepSeekLogin());
         btnOpen.setOnClickListener(v -> {
             if (lastPrimaryUri != null) {
@@ -203,6 +228,7 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_PERMISSION);
         }
+        animateContent();
     }
 
     @Override
@@ -212,6 +238,13 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_CONNECT) {
+            CompletableFuture<Boolean> future = pendingConnect;
+            if (future != null && !future.isDone()) {
+                future.complete(resultCode == RESULT_OK);
+            }
+            return;
+        }
         if (requestCode == REQ_DEEPSEEK || requestCode == REQ_LOGIN) {
             handleDeepSeekResult(requestCode, resultCode, data);
             return;
@@ -230,6 +263,7 @@ public class MainActivity extends Activity {
             selectedAudioName = displayName(uri, "audio");
             audioName.setText("فایل صوتی: " + selectedAudioName);
             prefs.setString("audio_name", selectedAudioName);
+            updateDownloadState();
         } else if (requestCode == REQ_TEXT) {
             selectedTextUri = uri.toString();
             selectedTextName = displayName(uri, "متن");
@@ -379,6 +413,8 @@ public class MainActivity extends Activity {
             btnFromText.setEnabled(!busy);
             btnDownloadModel.setEnabled(!busy);
             btnDownloadLink.setEnabled(!busy);
+            btnDeleteModel.setEnabled(!busy);
+            btnDeleteAudio.setEnabled(!busy);
             btnPickAudio.setEnabled(!busy);
             btnDeepSeekLogin.setEnabled(!busy);
             btnCancel.setEnabled(busy);
@@ -388,6 +424,21 @@ public class MainActivity extends Activity {
     private void updateEngineStatus() {
         ModelManager.Spec spec = ModelManager.spec(currentModelKey());
         engineStatus.setText(ModelManager.describe(this, spec));
+        updateDownloadState();
+    }
+
+    /** قانون واحد دانلود: هر چیزی که دانلود شده، دکمه دانلود ندارد تا وقتی حذف شود. */
+    private void updateDownloadState() {
+        if (btnDownloadModel == null) {
+            return;
+        }
+        ModelManager.Spec spec = ModelManager.spec(currentModelKey());
+        boolean installed = ModelManager.isInstalled(this, spec);
+        btnDownloadModel.setVisibility(installed ? View.GONE : View.VISIBLE);
+        btnDeleteModel.setVisibility(installed ? View.VISIBLE : View.GONE);
+        boolean hasDownloadedAudio = selectedAudioFile != null && selectedAudioFile.exists();
+        btnDownloadLink.setVisibility(hasDownloadedAudio ? View.GONE : View.VISIBLE);
+        btnDeleteAudio.setVisibility(hasDownloadedAudio ? View.VISIBLE : View.GONE);
     }
 
     private String currentModelKey() {
@@ -402,12 +453,10 @@ public class MainActivity extends Activity {
         in.course = courseInput.getText().toString().trim();
         in.professor = profInput.getText().toString().trim();
         int backendPos = backendSpinner.getSelectedItemPosition();
-        in.backend = backendPos == 1 ? "keyless" : backendPos == 2 ? "ollama" : backendPos == 3 ? "offline" : "auto";
+        in.backend = backendPos == 1 ? "keyless" : backendPos == 2 ? "offline" : "auto";
         int langPos = langSpinner.getSelectedItemPosition();
         in.language = langPos == 1 ? "en" : langPos == 2 ? "" : "fa";
         in.modelKey = currentModelKey();
-        in.ollamaUrl = ollamaUrl.getText().toString().trim();
-        in.ollamaModel = ollamaModel.getText().toString().trim();
         in.audioUri = selectedAudioUri;
         in.audioName = selectedAudioName;
         in.audioFile = selectedAudioFile;
@@ -419,8 +468,6 @@ public class MainActivity extends Activity {
         prefs.setString("title", titleInput.getText().toString());
         prefs.setString("course", in.course);
         prefs.setString("prof", in.professor);
-        prefs.setString("ollama_url", in.ollamaUrl);
-        prefs.setString("ollama_model", in.ollamaModel);
         return in;
     }
 
@@ -498,7 +545,64 @@ public class MainActivity extends Activity {
                 setStatus("خطا: " + message);
                 log("خطا: " + message);
             } finally {
-                ui(() -> modelProgress.setVisibility(View.GONE));
+                ui(() -> {
+                    modelProgress.setVisibility(View.GONE);
+                    updateEngineStatus();
+                });
+                running = false;
+                setBusy(false);
+            }
+        });
+    }
+
+    private void startModelDelete() {
+        if (!beginJob()) {
+            return;
+        }
+        final Inputs inputs = snapshotInputs();
+        io.execute(() -> {
+            try {
+                ModelManager.Spec spec = ModelManager.spec(inputs.modelKey);
+                ModelManager.delete(this, spec);
+                log("مدل Whisper " + spec.key + " از گوشی حذف شد.");
+                ui(() -> {
+                    updateEngineStatus();
+                    statusText.setText("مدل حذف شد. حالا می‌توانید دوباره دانلود کنید.");
+                });
+            } catch (Throwable t) {
+                String message = t.getMessage() == null ? t.toString() : t.getMessage();
+                setStatus("خطا: " + message);
+                log("خطا: " + message);
+            } finally {
+                running = false;
+                setBusy(false);
+            }
+        });
+    }
+
+    private void startAudioDelete() {
+        if (!beginJob()) {
+            return;
+        }
+        final File file = selectedAudioFile;
+        io.execute(() -> {
+            try {
+                if (file != null && file.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+                log("صوت دانلودشده حذف شد.");
+            } catch (Throwable t) {
+                log("حذف صوت کامل نشد: " + t.getMessage());
+            } finally {
+                ui(() -> {
+                    selectedAudioFile = null;
+                    selectedAudioUri = null;
+                    selectedAudioName = null;
+                    audioName.setText(R.string.no_audio);
+                    updateDownloadState();
+                    statusText.setText("صوت حذف شد. حالا می‌توانید دوباره دانلود کنید.");
+                });
                 running = false;
                 setBusy(false);
             }
@@ -506,29 +610,39 @@ public class MainActivity extends Activity {
     }
 
     private void startLinkDownload() {
-        final String url = linkInput.getText().toString().trim();
-        if (url.isEmpty()) {
-            toast("لینک مستقیم صوت را وارد کنید.");
+        final String raw = linkInput.getText().toString().trim();
+        if (raw.isEmpty()) {
+            toast("لینک کلاس Adobe Connect یا لینک مستقیم صوت را وارد کنید.");
             return;
         }
+        final String url = AdobeConnectExtractor.normalizeUrl(raw);
         if (!beginJob()) {
             return;
         }
-        final String title = snapshotInputs().title;
         io.execute(() -> {
             try {
-                progress(1, "شروع دانلود صوت از لینک…");
-                File audio = downloadDirect(url, 0, 100);
+                final boolean direct = AdobeConnectExtractor.isDirectAudioUrl(url);
+                File audio;
+                if (direct) {
+                    progress(1, "شروع دانلود صوت از لینک…");
+                    audio = downloadDirect(url, 0, 100);
+                } else {
+                    progress(1, "شروع استخراج صوت از کلاس Adobe Connect…");
+                    log("لینک کلاس: " + url);
+                    audio = extractConnectAudio(url);
+                }
                 selectedAudioFile = audio;
                 selectedAudioUri = null;
                 selectedAudioName = audio.getName();
                 final long mb = Math.max(1, audio.length() / (1024 * 1024));
+                final String label = direct ? "دانلود از لینک" : "استخراج از کلاس Adobe Connect";
                 ui(() -> {
-                    audioName.setText("فایل صوتی (دانلود از لینک): " + selectedAudioName + " (" + mb + " مگابایت)");
-                    statusText.setText("دانلود صوت تمام شد. حالا «ساخت جزوه» را بزنید.");
+                    audioName.setText("فایل صوتی (" + label + "): " + selectedAudioName + " (" + mb + " مگابایت)");
+                    updateDownloadState();
+                    statusText.setText("صوت آماده شد. حالا «ساخت جزوه» را بزنید.");
                     progressBar.setProgress(100);
                 });
-                log("صوت دانلود شد: " + selectedAudioName + " (" + mb + " مگابایت)");
+                log("صوت آماده شد: " + selectedAudioName + " (" + mb + " مگابایت)");
             } catch (Cancelled e) {
                 setStatus("دانلود متوقف شد.");
             } catch (Throwable t) {
@@ -540,6 +654,53 @@ public class MainActivity extends Activity {
                 setBusy(false);
             }
         });
+    }
+
+    /** استخراج صوت از بسته ضبط Adobe Connect؛ اگر کلاس ورود بخواهد، پنجره ورود باز می‌شود. */
+    private File extractConnectAudio(final String url) throws Exception {
+        final File work = FileStore.workRoot(this);
+        String token = AdobeConnectExtractor.sessionToken(url);
+        if (token.isEmpty()) {
+            token = AdobeConnectExtractor.cookieSession(this, url);
+        }
+        try {
+            return AdobeConnectExtractor.extract(this, url, token, work, (percent, note) -> {
+                checkCancel();
+                progress(2 + percent * 92 / 100, note);
+            }, cancelFlag);
+        } catch (AdobeConnectExtractor.AuthNeededException e) {
+            checkCancel();
+            log("کلاس به ورود نیاز دارد؛ پنجره ورود باز شد…");
+            final CompletableFuture<Boolean> future = new CompletableFuture<>();
+            pendingConnect = future;
+            ui(() -> {
+                Intent intent = new Intent(this, ConnectActivity.class);
+                intent.putExtra(ConnectActivity.EXTRA_URL, url);
+                startActivityForResult(intent, REQ_CONNECT);
+            });
+            try {
+                future.get(10, TimeUnit.MINUTES);
+            } catch (TimeoutException te) {
+                throw new IOException("زمان ورود به کلاس تمام شد.");
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new IOException("ورود به کلاس قطع شد.");
+            } catch (ExecutionException ee) {
+                throw new IOException("ورود به کلاس لغو شد.");
+            } finally {
+                pendingConnect = null;
+            }
+            checkCancel();
+            String session = AdobeConnectExtractor.cookieSession(this, url);
+            if (session.isEmpty()) {
+                throw new IOException("نشست کلاس پیدا نشد. ورود کامل نشد یا کلاس عمومی نیست.");
+            }
+            log("نشست کلاس گرفته شد؛ استخراج دوباره…");
+            return AdobeConnectExtractor.extract(this, url, session, work, (percent, note) -> {
+                checkCancel();
+                progress(2 + percent * 94 / 100, note);
+            }, cancelFlag);
+        }
     }
 
     private File downloadDirect(String url, int basePercent, int spanPercent) throws Exception {
@@ -622,7 +783,7 @@ public class MainActivity extends Activity {
         }, cancelFlag);
         ui(() -> {
             modelProgress.setVisibility(View.GONE);
-            engineStatus.setText(ModelManager.describe(this, spec));
+            updateEngineStatus();
         });
     }
 
@@ -768,8 +929,7 @@ public class MainActivity extends Activity {
         // ۵) ساخت HTML جزوه
         String html = null;
         String used = "";
-        int backend = "auto".equals(inputs.backend) ? 0 : "keyless".equals(inputs.backend) ? 1
-                : "ollama".equals(inputs.backend) ? 2 : 3;
+        int backend = "auto".equals(inputs.backend) ? 0 : "keyless".equals(inputs.backend) ? 1 : 2;
 
         if (backend == 0 || backend == 1) {
             try {
@@ -790,39 +950,6 @@ public class MainActivity extends Activity {
                 log("وب دیپ‌سیک کار نکرد: " + message);
                 if (backend == 1) {
                     throw new IOException("ساخت جزوه با دیپ‌سیک ناموفق بود: " + message);
-                }
-            }
-        }
-        checkCancel();
-
-        if (html == null && (backend == 0 || backend == 2)) {
-            String url = inputs.ollamaUrl;
-            String model = inputs.ollamaModel;
-            if (OllamaClient.isAvailable(url)) {
-                try {
-                    progress(74, "ساخت جزوه با مدل محلی اولما…");
-                    String prompt = NotesHtml.buildPrompt(this, rawForPrompt);
-                    String answer = OllamaClient.ask(url, model, prompt, 1500);
-                    String doc = NotesHtml.ensureDocument(NotesHtml.cleanAnswer(answer), title);
-                    if (doc.trim().length() < 200) {
-                        throw new IOException("پاسخ اولما کوتاه یا نامعتبر بود.");
-                    }
-                    html = doc;
-                    used = "مدل محلی اولما";
-                    log("پاسخ اولما دریافت شد (" + model + "): " + answer.length() + " کاراکتر.");
-                } catch (Exception e) {
-                    checkCancel();
-                    String message = e.getMessage() == null ? e.toString() : e.getMessage();
-                    log("اولما کار نکرد: " + message);
-                    if (backend == 2) {
-                        throw new IOException("ساخت جزوه با اولما ناموفق بود: " + message);
-                    }
-                }
-            } else {
-                log("سرور اولما در دسترس نیست: " + url);
-                if (backend == 2) {
-                    throw new IOException("سرور اولما در دسترس نیست: " + url
-                            + "\nآدرس را در بخش بک‌اند بررسی کنید (اولما روی گوشی یا کامپیوتر در همان شبکه).");
                 }
             }
         }
@@ -868,7 +995,11 @@ public class MainActivity extends Activity {
         ui(() -> {
             resultText.setText(headline + "\n" + details);
             resultCard.setVisibility(View.VISIBLE);
-            btnOpen.setVisibility("text/plain".equals(primaryMime) ? View.VISIBLE : View.VISIBLE);
+            resultCard.setAlpha(0f);
+            resultCard.setTranslationY(24f);
+            resultCard.animate().alpha(1f).translationY(0f).setDuration(380L)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+            btnOpen.setVisibility(View.VISIBLE);
             btnShare.setVisibility(View.VISIBLE);
         });
     }
@@ -908,10 +1039,54 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** ورود نرم کارت‌ها از پایین با fade. */
+    private void animateContent() {
+        if (content == null) {
+            return;
+        }
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View child = content.getChildAt(i);
+            if (child.getId() == R.id.renderHost) {
+                continue;
+            }
+            child.setAlpha(0f);
+            child.setTranslationY(26f);
+            child.animate().alpha(1f).translationY(0f)
+                    .setStartDelay(i * 55L)
+                    .setDuration(420L)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }
+    }
+
+    /** انیمیشن نرم فشرده‌شدن دکمه‌ها هنگام لمس. */
+    private void setupPressAnimations() {
+        int[] ids = {R.id.btnMake, R.id.btnDownloadLink, R.id.btnDownloadModel, R.id.btnDeleteModel,
+                R.id.btnDeleteAudio, R.id.btnDeepSeekLogin, R.id.btnShare, R.id.btnOpen,
+                R.id.btnPickAudio, R.id.btnTextOnly, R.id.btnFromText, R.id.btnCancel};
+        for (int id : ids) {
+            View v = findViewById(id);
+            if (v == null) {
+                continue;
+            }
+            v.setOnTouchListener((view, event) -> {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90L).start();
+                } else if (event.getAction() == MotionEvent.ACTION_UP
+                        || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(160L)
+                            .setInterpolator(new DecelerateInterpolator()).start();
+                }
+                return false;
+            });
+        }
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
         pendingDeepSeek = null;
+        pendingConnect = null;
         io.shutdownNow();
     }
 }

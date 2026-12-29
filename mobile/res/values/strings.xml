@@ -2,7 +2,9 @@
 <resources>
     <string name="app_name">ADOVE</string>
     <string name="app_sub">جزوه‌ساز هوشمند کلاس‌ها</string>
-    <string name="version_line">ADOVE موبایل — نسخه ۴٫۰ (مبتنی بر ADOVE دسکتاپ)</string>
+    <string name="version_line">ADOVE موبایل — نسخه ۴٫۱ (مبتنی بر ADOVE دسکتاپ)</string>
+    <string name="safe_note">این برنامه خطر ندارد. اگر Play Protect یا مرورگر هشدار داد، به خاطر غیررسمی بودن و نصب مستقیم این برنامه است.</string>
+    <string name="footer_made_by">ساخته شده توسط MRAVLM</string>
 
     <string name="sec_audio">۱. صوت جلسه</string>
     <string name="sec_info">۲. اطلاعات جزوه</string>
@@ -12,8 +14,10 @@
 
     <string name="no_audio">فایلی انتخاب نشده</string>
     <string name="pick_audio">انتخاب فایل صوتی</string>
-    <string name="link_hint">یا لینک مستقیم صوت (mp3 / m4a / wav)</string>
-    <string name="download_link">دانلود صوت از لینک</string>
+    <string name="link_hint">لینک کلاس Adobe Connect یا لینک مستقیم صوت (mp3 / m4a / wav)</string>
+    <string name="download_link">استخراج صوت از لینک</string>
+    <string name="delete_audio">حذف صوت دانلودشده</string>
+    <string name="adobe_note">لینک کلاس Adobe Connect (مثل https://.../p12345/) را بگذارید؛ برنامه بسته ضبط را می‌گیرد و صوت را خودکار استخراج می‌کند.</string>
     <string name="hint_title">عنوان جزوه</string>
     <string name="hint_course">نام درس روی جلد (اختیاری)</string>
     <string name="hint_prof">نام استاد روی جلد (اختیاری)</string>
@@ -22,11 +26,10 @@
     <string name="model_not_installed">مدل صوت نصب نشده است.</string>
     <string name="model_installed">مدل آماده است.</string>
     <string name="download_model">دانلود مدل صوت</string>
+    <string name="delete_model">حذف مدل صوت</string>
 
     <string name="backend_label">بک‌اند</string>
     <string name="lang_label">زبان صوت</string>
-    <string name="hint_ollama_url">آدرس اولما (مثلاً http://192.168.1.10:11434)</string>
-    <string name="hint_ollama_model">مدل اولما (مثلاً qwen3.5:4b)</string>
     <string name="deepseek_note">برای بک‌اند وب دیپ‌سیک (بدون کلید API)، یک بار در پنجره باز شده وارد chat.deepseek.com شوید. ورود ذخیره می‌ماند.</string>
     <string name="deepseek_login">ورود / بررسی حساب دیپ‌سیک</string>
     <string name="deepseek_not_checked">وضعیت حساب دیپ‌سیک بررسی نشده است.</string>
@@ -41,10 +44,16 @@
     <string name="share_file">اشتراک‌گذاری</string>
     <string name="log_title">گزارش</string>
 
+    <string name="connect_title">ورود به کلاس Adobe Connect</string>
+    <string name="connect_status">اگر کلاس به حساب نیاز دارد، در همین صفحه وارد شوید. سپس «ادامه و استخراج صوت» را بزنید.</string>
+    <string name="connect_continue">ادامه و استخراج صوت</string>
+    <string name="connect_reload">بازخوانی صفحه</string>
+    <string name="deepseek_reload">بازخوانی صفحه</string>
+    <string name="deepseek_close">بستن</string>
+
     <string-array name="backend_names">
-        <item>خودکار (دیپ‌سیک ← اولما ← آفلاین)</item>
+        <item>خودکار (دیپ‌سیک ← آفلاین)</item>
         <item>وب دیپ‌سیک (بدون کلید)</item>
-        <item>مدل محلی Ollama</item>
         <item>جزوه ساده آفلاین (بدون مدل زبانی)</item>
     </string-array>
     <string-array name="lang_names">

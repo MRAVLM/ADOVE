@@ -177,6 +177,15 @@ final class FileStore {
         return Uri.fromFile(dst).toString();
     }
 
+    static void openUrl(Context context, String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            context.startActivity(intent);
+        } catch (Exception e) {
+            android.widget.Toast.makeText(context, "برنامه‌ای برای باز کردن لینک پیدا نشد.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
     static void openFile(Context context, String uriString, String mime) {
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(Uri.parse(uriString), mime);

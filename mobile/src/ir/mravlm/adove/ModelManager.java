@@ -153,6 +153,11 @@ final class ModelManager {
         return current;
     }
 
+    /** مدل نصب‌شده را از گوشی حذف می‌کند تا دوباره قابل دانلود شود. */
+    static void delete(Context context, Spec spec) {
+        deleteRecursively(modelDir(context, spec));
+    }
+
     /**
      * مدل را دانلود، استخراج و نصب می‌کند. قابل لغو با cancel.
      * دانلود به فایل موقت در پوشه مدل‌ها انجام می‌شود و در پایان موقت‌ها پاک می‌شوند.
