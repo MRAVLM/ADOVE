@@ -98,6 +98,10 @@ def prepare_config(args: argparse.Namespace) -> tuple[dict, Path]:
         config.setdefault("ollama", {})["model"] = args.model
     if getattr(args, "lang", None) and args.lang not in ("", "auto"):
         config.setdefault("whisper", {})["language"] = args.lang
+    if getattr(args, "lang", None) == "auto":
+        config.setdefault("whisper", {})["language"] = "auto"
+    if getattr(args, "engine", None):
+        config.setdefault("transcribe", {})["engine"] = args.engine
     return config, out
 
 
@@ -108,7 +112,7 @@ def publish_all(html_path: Path | None, pdf_path: Path | None, title: str,
 
 
 def _transcribe(audio: Path, config: dict, title: str) -> tuple[Path, list[dict]]:
-    """رونویسی صوت با Whisper لوکال (GPU اگر در دسترس باشد)."""
+    """رونویسی صوت با موتور انتخاب‌شده (TinyASR یا Whisper لوکال)."""
     import transcriber
 
     prepare_cuda()
@@ -337,6 +341,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--course", default="", help="نام درس")
     parser.add_argument("--professor", default="", help="نام استاد")
     parser.add_argument("--lang", default="fa", help="زبان رونویسی")
+    parser.add_argument("--engine", choices=["auto", "tinyasr", "whisper"],
+                        default=None, help="موتور تبدیل صدا به متن")
     parser.add_argument("--backend", choices=["auto", "keyless", "ollama"], help="بک‌اند ساخت جزوه")
     parser.add_argument("--model", help="نام مدل Ollama")
     parser.add_argument("--text-only", action="store_true", help="فقط رونویسی")

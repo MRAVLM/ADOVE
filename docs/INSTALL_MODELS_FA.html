@@ -48,7 +48,7 @@
   </div>
 
   <div class="card">
-    <p>ADOVE برای کار کردن به سه چیز نیاز دارد: <b>پایتون</b> (اجرای موتور برنامه)، <b>مدل Whisper</b> (تبدیل صدا به متن) و <b>مدل Ollama</b> (اختیاری، برای بک‌اند محلی). این موارد داخل نصب‌کننده نیستند تا حجم نصب‌کننده کم بماند.</p>
+    <p>ADOVE برای کار کردن به سه چیز نیاز دارد: <b>پایتون</b> (اجرای موتور برنامه)، <b>یک مدل تبدیل صدا به متن</b> (TinyASR یا Whisper) و <b>مدل Ollama</b> (اختیاری، برای بک‌اند محلی). این موارد داخل نصب‌کننده نیستند تا حجم نصب‌کننده کم بماند.</p>
   </div>
 
   <div class="card">
@@ -66,12 +66,25 @@
       <li>میانبر <b>نصب پیش‌نیازها</b> را در منوی Start → ADOVE اجرا کنید؛ یا در PowerShell این دستور را بزنید:</li>
     </ol>
     <pre>python -m pip install -r "$env:LOCALAPPDATA\Programs\ADOVE\adove_cli\requirements.txt"</pre>
-    <p>کتابخانه‌های لازم: <code>faster-whisper</code>، <code>weasyprint</code>، <code>PyYAML</code>، <code>requests</code>، <code>json-repair</code>، <code>websockets</code>.</p>
+    <p>کتابخانه‌های لازم: <code>faster-whisper</code>، <code>aioasr</code>، <code>weasyprint</code>، <code>PyYAML</code>، <code>requests</code>، <code>json-repair</code>، <code>websockets</code>.</p>
   </div>
 
   <div class="card">
-    <h2>۳. مدل Whisper large-v3 (الزامی برای تبدیل صدا به متن)</h2>
-    <p>حجم مدل حدود ۳ گیگابایت است. دو راه دارید:</p>
+    <h2>۳. موتور TinyASR (سبک و سریع — پیشنهادی)</h2>
+    <p>TinyASR موتور جدید تبدیل صدا به متن است: مدل فارسی حدود ۴۰ مگابایت است و روی CPU بدون کارت گرافیک سریع کار می‌کند. بسته پایتونی آن <code>aioasr</code> است.</p>
+    <p><b>ساده‌ترین راه (داخل خود برنامه):</b> در تب «جزوه» گزینه <b>TinyASR</b> یا <b>خودکار</b> را برای «موتور تبدیل صدا به متن» انتخاب کنید. اگر TinyASR نصب نباشد، کادری پایین همان تب باز می‌شود با دکمه <b>دانلود موتور TinyASR</b>. با یک کلیک بسته <code>aioasr</code> و مدل فارسی (حدود ۴۲ مگابایت) از اینترنت دانلود و نصب می‌شوند. همین دکمه در تب «تنظیمات» هم هست.</p>
+    <p><b>دانلود آنلاین خودکار:</b> اگر مدل زبان هنوز روی دیسک نباشد (مثلاً انگلیسی)، برنامه هنگام اولین رونویسی خودش آن را از اینترنت دانلود می‌کند. بعد از آن همه‌چیز آفلاین است.</p>
+    <p><b>نصب دستی (اختیاری):</b></p>
+    <pre>python -m pip install aioasr
+python -m aioasr download fa --detect</pre>
+    <p>مدل‌ها در این پوشه ذخیره می‌شوند:</p>
+    <pre>%LOCALAPPDATA%\aioasr\Cache</pre>
+    <p>انتخاب موتور در تب «جزوه»: <b>خودکار</b> (اگر TinyASR آماده باشد اول آن، وگرنه Whisper)، <b>TinyASR</b> یا <b>Whisper large-v3</b>.</p>
+  </div>
+
+  <div class="card">
+    <h2>۴. مدل Whisper large-v3 (الزامی فقط اگر موتور Whisper را انتخاب کنید)</h2>
+    <p>حجم مدل حدود ۳ گیگابایت است. اگر TinyASR را انتخاب کردید، به Whisper نیازی ندارید. برای Whisper دو راه دارید:</p>
     <h3>راه اول: دانلود خودکار (ساده)</h3>
     <p>اولین بار که در تب «جزوه» روی <b>ساخت جزوه</b> یا <b>فقط متن</b> بزنید، اگر مدل نباشد، برنامه آن را از HuggingFace دانلود می‌کند. به اینترنت و حدود ۴ گیگابایت فضای خالی نیاز است.</p>
     <h3>راه دوم: نصب دستی یا آفلاین (بهتر برای اینترنت ضعیف)</h3>
@@ -88,7 +101,7 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download('Sys
   </div>
 
   <div class="card">
-    <h2>۴. مدل Ollama (اختیاری، برای بک‌اند محلی)</h2>
+    <h2>۵. مدل Ollama (اختیاری، برای بک‌اند محلی)</h2>
     <p>بک‌اند پیش‌فرض «وب دیپ‌سیک (بدون کلید)» است و به Ollama نیاز ندارد. فقط اگر می‌خواهید جزوه روی کامپیوتر خودتان ساخته شود:</p>
     <ol>
       <li>Ollama ویندوز را از <a href="https://ollama.com/download/windows">ollama.com/download/windows</a> نصب کنید.</li>
@@ -102,7 +115,7 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download('Sys
   </div>
 
   <div class="card">
-    <h2>۵. بک‌اند وب دیپ‌سیک (بدون کلید API)</h2>
+    <h2>۶. بک‌اند وب دیپ‌سیک (بدون کلید API)</h2>
     <ol>
       <li>مرورگر Chrome نصب باشد.</li>
       <li>اولین بار که جزوه با بک‌اند وب دیپ‌سیک ساخته شود، برنامه یک پنجره Chrome با پروفایل اختصاصی باز می‌کند:</li>
@@ -113,15 +126,15 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download('Sys
   </div>
 
   <div class="card">
-    <h2>۶. فونت فارسی (برای ساخت PDF)</h2>
+    <h2>۷. فونت فارسی (برای ساخت PDF)</h2>
     <p>فونت Vazirmatn را از <a href="https://github.com/rastikerdar/vazirmatn/releases">github.com/rastikerdar/vazirmatn/releases</a> دانلود و نصب کنید. فایل <code>Vazirmatn-Regular.ttf</code> (یا <code>Vazir.ttf</code>) باید در <code>C:\Windows\Fonts</code> یا پوشه فونت‌های کاربر باشد. بدون این فونت، PDF ممکن است درست ساخته نشود.</p>
   </div>
 
   <div class="card">
-    <h2>۷. بررسی نهایی</h2>
+    <h2>۸. بررسی نهایی</h2>
     <ol>
       <li>ADOVE را از میانبر دسکتاپ باز کنید.</li>
-      <li>تب «تنظیمات»: وضعیت اولما، مدل‌های نصب‌شده و «موتور تبدیل» را ببینید.</li>
+      <li>تب «تنظیمات»: وضعیت اولما، مدل‌های نصب‌شده و «موتور تبدیل صدا به متن» (Whisper و TinyASR) را ببینید.</li>
       <li>تب «جزوه»: پوشه جلسه‌ها یا فایل صوتی را انتخاب کنید و با «تغییر پوشه خروجی» محل ذخیره HTML و PDF را تعیین کنید. خروجی فقط در همان پوشه ذخیره می‌شود.</li>
     </ol>
   </div>
@@ -135,7 +148,8 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download('Sys
       <tr><td>«مدل پیدا نشد» در تنظیمات</td><td>پوشه <code>faster-whisper-large-v3</code> را کنار <code>adove_cli</code> در مسیر نصب بگذارید.</td></tr>
       <tr><td>PDF ساخته نشد</td><td>فونت Vazirmatn را نصب کنید.</td></tr>
       <tr><td>بک‌اند وب خطا داد</td><td>در پنجره Chrome وارد chat.deepseek.com شوید یا بک‌اند مدل محلی را انتخاب کنید.</td></tr>
-      <tr><td>دانلود از HuggingFace خطا داد</td><td>مدل را دستی از لینک بخش ۳ دانلود و در پوشه مدل کپی کنید.</td></tr>
+      <tr><td>دانلود از HuggingFace خطا داد</td><td>مدل را دستی از لینک بخش ۳ یا ۴ دانلود و در پوشه مدل کپی کنید.</td></tr>
+      <tr><td>دکمه «دانلود موتور TinyASR» خطا داد</td><td>اتصال اینترنت را چک کنید؛ یا دستورهای بخش ۳ (نصب دستی) را در PowerShell اجرا کنید.</td></tr>
     </table>
   </div>
 </div>

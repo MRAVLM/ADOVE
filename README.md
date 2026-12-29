@@ -20,7 +20,7 @@
 ## ✨ چه کاری می‌کند
 
 1. **دانلود صوت** جلسه Adobe Connect (`vcd` یا `AdobeConnectDownloader`).
-2. **رونویسی فارسی** با `faster-whisper` و مدل محلی `large-v3` (روی GPU سریع است).
+2. **رونویسی فارسی** با یکی از دو موتور قابل انتخاب: **TinyASR** (سبک و سریع، مدل حدود ۴۰ مگابایت، روی CPU) یا **faster-whisper large-v3** (دقیق، روی GPU سریع). اگر TinyASR نصب نباشد، از داخل برنامه با یک کلیک دانلود می‌شود.
 3. **تصحیح املایی** با دیکشنری دستی قطعی + اختیاری `auto-spello-fa` و Rishe.
 4. **ساخت جزوه** با یکی از دو بک‌اند:
    - `keyless`: کل متن خام رونویسی (بدون هیچ اصلاح یا پالایش) همراه پرامپت حقوقی `prompts/legal_notes_fa.txt` در یک درخواست به چت وب دیپ‌سیک می‌رود؛ HTML مدل عیناً ذخیره می‌شود و همان HTML به PDF تبدیل می‌شود. HTML و PDF نهایی فقط در پوشه خروجی انتخاب‌شده ذخیره می‌شوند.
@@ -92,7 +92,8 @@ source .venv/bin/activate
 | `main.py` | اجرای مرحله‌به‌مرحله خط لوله |
 | `app_job.py` | پل اپ دسکتاپ Electron به خط لوله (PROGRESS/RESULT) |
 | `downloader.py` | دانلود صوت Adobe Connect |
-| `transcriber.py` | رونویسی با faster-whisper و ادامه رونویسی ناقص |
+| `transcriber.py` | رونویسی با TinyASR یا faster-whisper (قابل انتخاب) |
+| `tinyasr_setup.py` | نصب و دانلود مدل TinyASR (دکمه داخل اپ) |
 | `spellfix.py` | اصلاح دستی/آوایی متن |
 | `manual_fixes.py` | ۱۷۸ اصلاح قطعی فارسی |
 | `structurer.py` | ساختاردهی JSON با Ollama + اعتبارسنجی + تقسیم بخش بلند |
@@ -111,7 +112,7 @@ source .venv/bin/activate
 
 - تب **جزوه**: انتخاب پوشه یا فایل صوتی دقیق، انتخاب پوشه ذخیره خروجی، انتخاب بک‌اند (وب دیپ‌سیک / مدل محلی / خودکار)، ساخت جزوه یا فقط متن، یا ساخت جزوه از متن موجود
 - تب **دانلودر**: لینک Adobe Connect، کوکی BREEZESESSION اختیاری، انتخاب خروجی‌ها (MP3 صدا، فایل‌ها و اسلایدها، ZIP، جزوه)، دانلود یا ساخت خودکار جزوه، و انتخاب دقیق فایل‌های بسته برای ذخیره
-- تب **تنظیمات**: روشن‌کردن Ollama، فهرست مدل‌ها، وضعیت موتور Whisper
+- تب **تنظیمات**: روشن‌کردن Ollama، فهرست مدل‌ها، وضعیت موتورهای تبدیل صدا به متن (TinyASR و Whisper) و دکمه دانلود TinyASR
 
 اجرای نسخه دسکتاپ از منبع:
 
@@ -126,6 +127,8 @@ npx electron .
 ## ⚙️ تنظیمات مهم `config.yaml`
 
 - `backend`: `auto` | `keyless` | `ollama`
+- `transcribe.engine`: `auto` (TinyASR اگر آماده باشد، وگرنه Whisper) | `tinyasr` | `whisper`
+- `tinyasr.cache`: پوشه کش مدل‌ها (خالی = `%LOCALAPPDATA%\aioasr\Cache`)
 - `keyless.profile_dir`: پروفایل Chrome (خالی = پروفایل KeylessAgent)
 - `keyless.debug_port`: پیش‌فرض `9222`
 - `keyless.reply_timeout`: سقف انتظار پاسخ (ثانیه)

@@ -226,6 +226,7 @@ ipcMain.handle('job:transcribe', async (_event, options) => {
   if (options.course) args.push('--course', options.course);
   if (options.professor) args.push('--professor', options.professor);
   if (options.model) args.push('--model', options.model);
+  if (options.engine) args.push('--engine', options.engine);
   if (!options.pdf) args.push('--text-only');
   return runPython(script, args, options.jobId, { ADOVE_THREADS: String(options.threads || 0) });
 });
@@ -252,6 +253,7 @@ ipcMain.handle('pipe:start', async (_event, options) => {
   if (options.course) args.push('--course', options.course);
   if (options.professor) args.push('--professor', options.professor);
   if (options.model) args.push('--model', options.model);
+  if (options.engine) args.push('--engine', options.engine);
   if (options.outputs) args.push('--outputs', options.outputs);
   return runPython(script, args, options.jobId);
 });
@@ -284,6 +286,61 @@ ipcMain.handle('dl:export', async (_event, options) => {
     count += 1;
   }
   return { count, dest };
+});
+
+// ---------- موتور TinyASR (تبدیل صدا به متن) ----------
+function engineScript() {
+  return path.join(BASE, 'adove_cli', 'tinyasr_setup.py');
+}
+
+function engineStatus() {
+  return new Promise((resolve) => {
+    const env = Object.assign({}, process.env, {
+      PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1'
+    });
+    let proc;
+    try {
+      proc = spawn(PY, ['-u', engineScript(), 'status'], { cwd: BASE, windowsHide: true, env });
+    } catch (error) {
+      resolve({ installed: false, error: String(error) });
+      return;
+    }
+    let out = '';
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => {
+      try { proc.kill(); } catch { /* ignore */ }
+      finish({ installed: false, error: 'timeout' });
+    }, 20000);
+    proc.stdout.on('data', (chunk) => { out += chunk.toString('utf8'); });
+    proc.stderr.on('data', (chunk) => { out += chunk.toString('utf8'); });
+    proc.on('error', (error) => finish({ installed: false, error: error.message }));
+    proc.on('close', () => {
+      const lines = out.split(/\r?\n/).reverse();
+      const line = lines.find((row) => row.startsWith('STATUS '));
+      if (!line) {
+        finish({ installed: false, error: out.trim().slice(-200) });
+        return;
+      }
+      try {
+        finish(JSON.parse(line.substring(7)));
+      } catch (error) {
+        finish({ installed: false, error: error.message });
+      }
+    });
+  });
+}
+
+ipcMain.handle('engine:status', async () => engineStatus());
+
+ipcMain.handle('engine:install', async (_event, options) => {
+  const jobId = (options && options.jobId) || 'engine';
+  return runPython(engineScript(), ['install'], jobId);
 });
 
 ipcMain.handle('job:cancel', async (_event, jobId) => {

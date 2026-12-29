@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('adove', {
   ollamaStatus: () => ipcRenderer.invoke('ollama:status'),
   ollamaStart: () => ipcRenderer.invoke('ollama:start'),
 
+  engineStatus: () => ipcRenderer.invoke('engine:status'),
+  engineInstall: (options) => ipcRenderer.invoke('engine:install', options),
+
   onLog: (callback) => ipcRenderer.on('job:log', (_e, payload) => callback(payload)),
   onProgress: (callback) => ipcRenderer.on('job:progress', (_e, payload) => callback(payload)),
   onResult: (callback) => ipcRenderer.on('job:result', (_e, payload) => callback(payload)),

@@ -20,6 +20,20 @@ paths:
   # پوشه نهایی HTML و PDF. خالی یا none یعنی کپی جداگانه نشود؛ خروجی در پوشه انتخاب‌شده می‌ماند.
   final_dir: 'none'
 
+# موتور تبدیل صدا به متن:
+#   auto    = اگر TinyASR نصب و مدلش آماده باشد اول TinyASR، وگرنه Whisper
+#   tinyasr = موتور سبک و سریع TinyASR (مدل فارسی حدود ۴۰ مگابایت، بدون GPU)
+#   whisper = faster-whisper large-v3 (مدل حدود ۳ گیگابایت، روی GPU سریع)
+transcribe:
+  engine: auto
+
+# تنظیمات TinyASR (بسته aioasr). مدل‌ها در کش دانلود می‌شوند.
+tinyasr:
+  # پوشه کش مدل‌ها؛ خالی یعنی %LOCALAPPDATA%\aioasr\Cache
+  cache: ''
+  # صفر یعنی خودکار (aioasr تا ۴ هسته استفاده می‌کند).
+  threads: 0
+
 # مدل رونویسی گفتار به متن (faster-whisper). مدل محلی روی دیسک است؛ دانلود لازم نیست.
 whisper:
   model: large-v3

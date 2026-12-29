@@ -16,6 +16,10 @@ const state = {
   jobId: null,
   model: localStorage.getItem('adove.model') || '',
   backend: localStorage.getItem('adove.backend') || 'keyless',
+  engine: localStorage.getItem('adove.engine') || 'auto',
+  engineInfo: null,
+  engineJob: null,
+  appInfo: null,
   busy: false,
   dlPkgFolder: '',
   dlFiles: []
@@ -195,7 +199,7 @@ async function startJob(mode) {
     await window.adove.transcribe({
       jobId, file: file.path, out: outFolder, lang: $('langSelect').value,
       pdf: mode !== 'text', title: file.name.replace(/\.[^.]+$/, ''), course, professor,
-      backend: state.backend, model: state.model
+      backend: state.backend, model: state.model, engine: state.engine
     });
   }
 
@@ -280,6 +284,7 @@ async function startPipeline() {
     professor: $('profInput').value.trim() || undefined,
     model: state.model || undefined,
     backend: state.backend,
+    engine: state.engine,
     outputs: outputs.join(',')
   });
 
@@ -376,6 +381,56 @@ async function refreshOllama() {
   $('modelList').textContent = ordered.join('، ');
 }
 
+// ---------------- موتور تبدیل صدا به متن ----------------
+async function refreshEngine() {
+  const info = (await window.adove.engineStatus()) || {};
+  state.engineInfo = info;
+  const whisper = !!(state.appInfo && state.appInfo.hasModel);
+  $('engineState').textContent = whisper ? 'Whisper large-v3: آماده' : 'Whisper large-v3: نصب نیست';
+
+  let tinyText;
+  if (!info.installed) {
+    tinyText = 'TinyASR: نصب نیست — با یک کلیک نصب می‌شود';
+  } else if (info.ready) {
+    tinyText = 'TinyASR: آماده' + (info.version ? ' — ' + info.version : '');
+  } else {
+    tinyText = 'TinyASR: بسته نصب است ولی مدل فارسی دانلود نشده';
+  }
+  $('tinyState').textContent = tinyText;
+
+  const tinyReady = !!(info.installed && info.ready);
+  const needBox = state.engine !== 'whisper' && !tinyReady;
+  $('tinyBox').hidden = !needBox;
+  if (needBox) {
+    $('tinyBoxText').textContent = info.installed
+      ? 'مدل TinyASR دانلود نشده است. با یک کلیک از اینترنت دانلود می‌شود (حدود ۴۰ مگابایت).'
+      : 'موتور TinyASR نصب نیست. با یک کلیک نصب و مدل فارسی دانلود می‌شود (حدود ۴۲ مگابایت).';
+    $('tinyBoxProg').hidden = true;
+  }
+  if (!state.engineJob) {
+    $('btnTinyInstall').disabled = tinyReady;
+    $('tinyInstallMini').disabled = tinyReady;
+  }
+  $('btnTinyInstall').textContent = tinyReady ? 'TinyASR نصب است' : 'دانلود موتور TinyASR';
+}
+
+async function installTiny() {
+  if (state.engineJob) return;
+  const jobId = 'engine-' + Date.now();
+  state.engineJob = jobId;
+  $('btnTinyInstall').disabled = true;
+  $('tinyInstallMini').disabled = true;
+  $('tinyBox').hidden = false;
+  $('tinyBoxProg').hidden = false;
+  $('tinyBoxBar').style.width = '2%';
+  $('tinyBoxText').textContent = 'در حال دانلود و نصب موتور TinyASR…';
+  log('شروع نصب موتور TinyASR (بسته aioasr و مدل فارسی)…', settingsLog);
+  await window.adove.engineInstall({ jobId });
+  state.engineJob = null;
+  await refreshEngine();
+  log('وضعیت موتور TinyASR به‌روز شد.', settingsLog);
+}
+
 // ---------------- اتصال رویدادها ----------------
 function wireEvents() {
   document.querySelectorAll('.tab').forEach((tab) => {
@@ -468,18 +523,32 @@ function wireEvents() {
     localStorage.setItem('adove.backend', state.backend);
   });
 
+  $('engineSelect').value = state.engine;
+  $('engineSelect').addEventListener('change', async (event) => {
+    state.engine = event.target.value;
+    localStorage.setItem('adove.engine', state.engine);
+    await refreshEngine();
+  });
+  $('btnTinyInstall').addEventListener('click', installTiny);
+  $('tinyInstallMini').addEventListener('click', installTiny);
+
   $('btnOpenBase').addEventListener('click', async () => {
     const info = await window.adove.info();
     await window.adove.openPath(info.base);
   });
 
   window.adove.onLog(({ jobId, line }) => {
-    if (jobId === 'ollama') log(line, settingsLog);
+    if (jobId === 'ollama' || String(jobId).startsWith('engine')) log(line, settingsLog);
     else if (String(jobId).startsWith('dl')) log(line, dlLog);
     else log(line, logBox);
   });
 
   window.adove.onProgress(({ jobId, percent }) => {
+    if (String(jobId).startsWith('engine')) {
+      $('tinyBoxProg').hidden = false;
+      $('tinyBoxBar').style.width = Math.max(0, Math.min(100, Math.round(percent))) + '%';
+      return;
+    }
     if (String(jobId).startsWith('dl')) setDlProgress(percent, 'در حال دانلود و تبدیل…');
     else setProgress(percent);
   });
@@ -515,6 +584,10 @@ function wireEvents() {
   });
 
   window.adove.onDone(({ jobId, code }) => {
+    if (String(jobId).startsWith('engine')) {
+      if (code !== 0) log('نصب TinyASR با خطا تمام شد.', settingsLog);
+      return;
+    }
     if (String(jobId).startsWith('dl')) {
       setDlProgress(code === 0 ? 100 : 0, code === 0 ? 'دانلود تمام شد' : 'دانلود با خطا تمام شد');
       setDlButtons(false);
@@ -536,10 +609,10 @@ function wireEvents() {
   $('profInput').value = localStorage.getItem('adove.professor') || '';
 
   const info = await window.adove.info();
-  $('engineState').textContent = info.hasModel ? 'آماده — Whisper large-v3' : 'مدل پیدا نشد';
+  state.appInfo = info;
   $('basePath').textContent = info.base;
   $('dlFolder').textContent = state.dlFolder || 'پوشه خروجی: Downloads';
   $('folderLabel').textContent = state.folder || 'پوشه‌ای انتخاب نشده';
 
-  await Promise.all([refreshOllama(), refreshFiles()]);
+  await Promise.all([refreshOllama(), refreshFiles(), refreshEngine()]);
 })();

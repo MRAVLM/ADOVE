@@ -35,11 +35,24 @@ $pyExe = $py.Source
 & $pyExe @prefix --version
 
 # ---- 2. Python packages ----
-Write-Host 'Installing Python packages (faster-whisper, weasyprint, ...) ...' -ForegroundColor Cyan
+Write-Host 'Installing Python packages (faster-whisper, aioasr, weasyprint, ...) ...' -ForegroundColor Cyan
 & $pyExe @prefix -m pip install --upgrade pip
 & $pyExe @prefix -m pip install -r $req
 if ($LASTEXITCODE -ne 0) {
   Write-Host 'pip install failed. Check your internet connection and Python version.' -ForegroundColor Red
+}
+
+# ---- 2b. TinyASR model (small and fast) ----
+Write-Host ''
+Write-Host 'TinyASR is the fast, small speech engine (~40 MB model, runs on CPU).' -ForegroundColor Cyan
+$tinyAnswer = Read-Host 'Download TinyASR Persian model now? [y/N]'
+if ($tinyAnswer -match '^(y|yes|بله)$') {
+  & $pyExe @prefix -m aioasr download fa --detect
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host 'TinyASR model downloaded.' -ForegroundColor Green
+  } else {
+    Write-Host 'TinyASR download did not finish. You can also use the download button inside ADOVE.' -ForegroundColor Yellow
+  }
 }
 
 # ---- 3. Whisper model ----

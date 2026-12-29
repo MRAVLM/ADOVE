@@ -111,7 +111,23 @@
               <span>مدل محلی</span>
               <select id="modelSelect" class="model-select"></select>
             </label>
+            <label class="select-wrap">
+              <span>موتور تبدیل صدا به متن</span>
+              <select id="engineSelect" title="موتور تبدیل صدا به متن">
+                <option value="auto">خودکار (TinyASR اگر آماده باشد)</option>
+                <option value="tinyasr">TinyASR (سبک و سریع)</option>
+                <option value="whisper">Whisper large-v3 (دقیق)</option>
+              </select>
+            </label>
             <button class="btn danger tiny" id="btnCancel">توقف</button>
+          </div>
+
+          <div class="engine-box" id="tinyBox" hidden>
+            <div class="engine-box-text" id="tinyBoxText">موتور TinyASR هنوز نصب نیست.</div>
+            <div class="engine-box-progress" id="tinyBoxProg" hidden>
+              <div class="progress"><div class="bar" id="tinyBoxBar"></div></div>
+            </div>
+            <button class="btn tiny primary" id="tinyInstallMini">دانلود موتور TinyASR</button>
           </div>
 
           <div class="progress-wrap">
@@ -193,9 +209,10 @@
           <div class="card-value small" id="modelList">—</div>
         </div>
         <div class="card">
-          <div class="card-title">موتور تبدیل</div>
+          <div class="card-title">موتور تبدیل صدا به متن</div>
           <div class="card-value small" id="engineState">—</div>
-          <div class="hint">Whisper large-v3، لوکال</div>
+          <div class="card-value small" id="tinyState">—</div>
+          <button class="btn primary tiny" id="btnTinyInstall">دانلود موتور TinyASR</button>
         </div>
         <div class="card">
           <div class="card-title">پوشه برنامه</div>

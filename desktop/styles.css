@@ -298,6 +298,18 @@ select option { background: #0b1a30; color: #eef6ff; }
 .field:hover, select:hover { border-color: rgba(125, 233, 255, .4); }
 .field:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(34, 211, 238, .16), inset 0 1px 2px rgba(0, 0, 0, .25); background: rgba(8, 18, 34, .7); }
 
+/* ---------- جعبه موتور TinyASR ---------- */
+.engine-box {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 14px;
+  background: rgba(34, 211, 238, .08);
+  border: 1px solid rgba(34, 211, 238, .3);
+  border-radius: 14px;
+}
+.engine-box-text { flex: 1; min-width: 220px; font-size: 11.5px; color: #cfe3fb; line-height: 1.8; }
+.engine-box-progress { flex: 1; min-width: 120px; }
+.engine-box-progress .progress { height: 8px; }
+
 /* ---------- پیشرفت و لاگ ---------- */
 .progress-wrap { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
 .progress {

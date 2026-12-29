@@ -72,6 +72,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--segments", help="مسیر فایل segments.json وقتی رونویسی رد می‌شود")
     parser.add_argument("--clean", help="مسیر متن آماده (برای بک‌اند وب: متن خام) وقتی رونویسی رد می‌شود")
     parser.add_argument("--model", help="نام مدل Ollama (پیش‌فرض از config.yaml)")
+    parser.add_argument("--engine", choices=["auto", "tinyasr", "whisper"],
+                        help="موتور تبدیل صدا به متن: tinyasr سریع و سبک، whisper دقیق")
     parser.add_argument("--backend", choices=["auto", "keyless", "ollama"],
                         help="keyless = وب دیپ‌سیک بدون کلید API، ollama = مدل محلی، auto = اول وب بعد محلی")
     parser.add_argument("--text-only", action="store_true", help="فقط رونویسی؛ جزوه ساخته نشود")
@@ -159,6 +161,8 @@ def main() -> int:
     config = load_config(args.config)
     if args.model:
         config.setdefault("ollama", {})["model"] = args.model
+    if args.engine:
+        config.setdefault("transcribe", {})["engine"] = args.engine
     if args.output_dir:
         base = Path(args.output_dir)
         for key in ("audio", "raw", "clean", "structured", "html", "pdf", "cache"):
