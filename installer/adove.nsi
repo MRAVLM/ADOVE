@@ -9,11 +9,11 @@ Unicode true
   !define STAGE "..\dist\stage"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "..\dist\ADOVE-Setup-3.5.0.exe"
+  !define OUTFILE "..\dist\ADOVE-Setup-3.6.0.exe"
 !endif
 
 !define APP_NAME "ADOVE"
-!define APP_VERSION "3.5.0"
+!define APP_VERSION "3.6.0"
 !define APP_PUBLISHER "MRAVLM"
 !define APP_EXE "ADOVE.exe"
 !define GUIDE "INSTALL_MODELS_FA.html"
@@ -26,10 +26,10 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 
-VIProductVersion "3.5.0.0"
+VIProductVersion "3.6.0.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "FileDescription" "ADOVE installer"
-VIAddVersionKey "FileVersion" "3.5.0.0"
+VIAddVersionKey "FileVersion" "3.6.0.0"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "MIT"

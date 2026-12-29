@@ -5,7 +5,7 @@
 #   CLI_DIR    python pipeline files (adove_cli)                   default: ../adove_cli
 #   TOOLS_DIR  helper scripts + ffmpeg (Tools)                     default: ../Tools
 #   NSIS_MAKENSIS  path to makensis.exe (NSIS 3.x)
-# Output: ../dist/ADOVE-Setup-3.5.0.exe (with stage/ next to it)
+# Output: ../dist/ADOVE-Setup-3.6.0.exe (with stage/ next to it)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -15,7 +15,7 @@ CLI_DIR="${CLI_DIR:-$ROOT/../adove_cli}"
 TOOLS_DIR="${TOOLS_DIR:-$ROOT/../Tools}"
 DIST="${DIST:-$ROOT/../dist}"
 MAKENSIS="${NSIS_MAKENSIS:-makensis}"
-VERSION="3.5.0"
+VERSION="3.6.0"
 OUTFILE="$DIST/ADOVE-Setup-$VERSION.exe"
 STAGE="$DIST/stage"
 
