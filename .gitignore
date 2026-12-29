@@ -7,3 +7,10 @@ output/
 *.log
 .DS_Store
 Thumbs.db
+
+# Android build
+.probe/
+mobile/.deps/
+mobile/.build/
+mobile/keystore/
+mobile/dist/*.idsig

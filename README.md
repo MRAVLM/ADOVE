@@ -106,6 +106,18 @@ source .venv/bin/activate
 | `output/` | خروجی هر مرحله و گزارش‌ها (`output/logs/`) |
 
 
+## 📱 اپ موبایل اندروید (APK)
+
+پوشه `mobile/` نسخه اندروید ADOVE است (جاوا، بدون Gradle؛ خروجی APK امضاشده):
+
+- پردازش صوت **لوکال روی گوشی** با Whisper (sherpa-onnx) و دانلود خودکار مدل
+- تصحیح املایی آفلاین با همان دیکشنری دسکتاپ
+- ساخت جزوه با **وب دیپ‌سیک بدون کلید API** در WebView (سبک KeylessAgent)، اولما، یا جزوه ساده آفلاین
+- ساخت PDF با موتور چاپ WebView و فونت وزیرمتن داخل APK؛ ذخیره در `Downloads/ADOVE`
+
+فایل آماده: [`mobile/dist/ADOVE-Mobile-4.0.0-mobile.apk`](mobile/dist/ADOVE-Mobile-4.0.0-mobile.apk)
+راهنما، محدودیت‌ها و ساخت از منبع: [`mobile/README.md`](mobile/README.md)
+
 ## 🖥️ اپ دسکتاپ (Electron)
 
 پوشه `desktop/` نسخه دسکتاپ ADOVE است (Electron + رابط فارسی راست‌به‌چپ):

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ADOVE</string>
+    <string name="app_sub">جزوه‌ساز هوشمند کلاس‌ها</string>
+    <string name="version_line">ADOVE موبایل — نسخه ۴٫۰ (مبتنی بر ADOVE دسکتاپ)</string>
+
+    <string name="sec_audio">۱. صوت جلسه</string>
+    <string name="sec_info">۲. اطلاعات جزوه</string>
+    <string name="sec_model">۳. موتور صوت لوکال (روی گوشی)</string>
+    <string name="sec_backend">۴. بک‌اند ساخت جزوه</string>
+    <string name="sec_run">۵. اجرا</string>
+
+    <string name="no_audio">فایلی انتخاب نشده</string>
+    <string name="pick_audio">انتخاب فایل صوتی</string>
+    <string name="link_hint">یا لینک مستقیم صوت (mp3 / m4a / wav)</string>
+    <string name="download_link">دانلود صوت از لینک</string>
+    <string name="hint_title">عنوان جزوه</string>
+    <string name="hint_course">نام درس روی جلد (اختیاری)</string>
+    <string name="hint_prof">نام استاد روی جلد (اختیاری)</string>
+    <string name="default_title">جلسه کلاس</string>
+
+    <string name="model_not_installed">مدل صوت نصب نشده است.</string>
+    <string name="model_installed">مدل آماده است.</string>
+    <string name="download_model">دانلود مدل صوت</string>
+
+    <string name="backend_label">بک‌اند</string>
+    <string name="lang_label">زبان صوت</string>
+    <string name="hint_ollama_url">آدرس اولما (مثلاً http://192.168.1.10:11434)</string>
+    <string name="hint_ollama_model">مدل اولما (مثلاً qwen3.5:4b)</string>
+    <string name="deepseek_note">برای بک‌اند وب دیپ‌سیک (بدون کلید API)، یک بار در پنجره باز شده وارد chat.deepseek.com شوید. ورود ذخیره می‌ماند.</string>
+    <string name="deepseek_login">ورود / بررسی حساب دیپ‌سیک</string>
+    <string name="deepseek_not_checked">وضعیت حساب دیپ‌سیک بررسی نشده است.</string>
+
+    <string name="make_notes">ساخت جزوه (متن + HTML + PDF)</string>
+    <string name="text_only">فقط متن</string>
+    <string name="from_text">جزوه از متن موجود</string>
+    <string name="cancel">توقف</string>
+    <string name="ready">آماده</string>
+    <string name="result_title">خروجی</string>
+    <string name="open_pdf">باز کردن PDF</string>
+    <string name="share_file">اشتراک‌گذاری</string>
+    <string name="log_title">گزارش</string>
+
+    <string-array name="backend_names">
+        <item>خودکار (دیپ‌سیک ← اولما ← آفلاین)</item>
+        <item>وب دیپ‌سیک (بدون کلید)</item>
+        <item>مدل محلی Ollama</item>
+        <item>جزوه ساده آفلاین (بدون مدل زبانی)</item>
+    </string-array>
+    <string-array name="lang_names">
+        <item>فارسی</item>
+        <item>انگلیسی</item>
+        <item>خودکار (تشخیص زبان)</item>
+    </string-array>
+    <string-array name="model_names">
+        <item>Whisper tiny (سریع، حدود ۷۵ مگابایت)</item>
+        <item>Whisper base (دقیق‌تر، حدود ۱۴۵ مگابایت)</item>
+    </string-array>
+    <string-array name="model_values">
+        <item>tiny</item>
+        <item>base</item>
+    </string-array>
+</resources>

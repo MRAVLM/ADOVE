@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl"
+    android:fillViewport="true"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <!-- سربرگ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="12dp">
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:src="@mipmap/ic_launcher"
+                android:contentDescription="@string/app_name" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="10dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textColor="@color/navy"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_sub"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ۱. صوت -->
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/CardTitle" android:text="@string/sec_audio" />
+            <TextView
+                android:id="@+id/audioName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/no_audio"
+                android:textColor="@color/text"
+                android:textSize="14sp"
+                android:layout_marginBottom="8dp" />
+            <Button
+                android:id="@+id/btnPickAudio"
+                style="@style/Btn"
+                android:text="@string/pick_audio" />
+            <EditText
+                android:id="@+id/linkInput"
+                style="@style/Input"
+                android:layout_marginTop="10dp"
+                android:hint="@string/link_hint"
+                android:inputType="textUri"
+                android:layoutDirection="ltr"
+                android:textDirection="ltr" />
+            <Button
+                android:id="@+id/btnDownloadLink"
+                style="@style/Btn"
+                android:text="@string/download_link" />
+        </LinearLayout>
+
+        <!-- ۲. اطلاعات -->
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/CardTitle" android:text="@string/sec_info" />
+            <EditText
+                android:id="@+id/titleInput"
+                style="@style/Input"
+                android:hint="@string/hint_title"
+                android:inputType="text" />
+            <EditText
+                android:id="@+id/courseInput"
+                style="@style/Input"
+                android:hint="@string/hint_course"
+                android:inputType="text" />
+            <EditText
+                android:id="@+id/profInput"
+                style="@style/Input"
+                android:hint="@string/hint_prof"
+                android:inputType="text" />
+        </LinearLayout>
+
+        <!-- ۳. موتور صوت -->
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/CardTitle" android:text="@string/sec_model" />
+            <Spinner
+                android:id="@+id/modelSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:entries="@array/model_names"
+                android:layout_marginBottom="8dp" />
+            <TextView
+                android:id="@+id/engineStatus"
+                style="@style/Hint"
+                android:text="@string/model_not_installed" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+                <Button
+                    android:id="@+id/btnDownloadModel"
+                    style="@style/BtnPrimary"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/download_model" />
+                <Spinner
+                    android:id="@+id/langSpinner"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:entries="@array/lang_names" />
+            </LinearLayout>
+            <ProgressBar
+                android:id="@+id/modelProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="8dp"
+                android:max="100"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- ۴. بک‌اند -->
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/CardTitle" android:text="@string/sec_backend" />
+            <TextView style="@style/FieldLabel" android:text="@string/backend_label" />
+            <Spinner
+                android:id="@+id/backendSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:entries="@array/backend_names"
+                android:layout_marginBottom="8dp" />
+            <TextView style="@style/Hint" android:text="@string/deepseek_note" />
+            <Button
+                android:id="@+id/btnDeepSeekLogin"
+                style="@style/Btn"
+                android:layout_marginTop="8dp"
+                android:text="@string/deepseek_login" />
+            <TextView
+                android:id="@+id/deepSeekStatus"
+                style="@style/Hint"
+                android:layout_marginTop="4dp"
+                android:text="@string/deepseek_not_checked" />
+            <TextView style="@style/FieldLabel" android:text="اولما" />
+            <EditText
+                android:id="@+id/ollamaUrl"
+                style="@style/Input"
+                android:hint="@string/hint_ollama_url"
+                android:inputType="textUri"
+                android:layoutDirection="ltr"
+                android:textDirection="ltr" />
+            <EditText
+                android:id="@+id/ollamaModel"
+                style="@style/Input"
+                android:hint="@string/hint_ollama_model"
+                android:inputType="text"
+                android:layoutDirection="ltr"
+                android:textDirection="ltr" />
+        </LinearLayout>
+
+        <!-- ۵. اجرا -->
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/CardTitle" android:text="@string/sec_run" />
+            <Button
+                android:id="@+id/btnMake"
+                style="@style/BtnPrimary"
+                android:layout_width="match_parent"
+                android:textSize="16sp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:text="@string/make_notes" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+                <Button
+                    android:id="@+id/btnTextOnly"
+                    style="@style/Btn"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/text_only" />
+                <Button
+                    android:id="@+id/btnFromText"
+                    style="@style/Btn"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/from_text" />
+            </LinearLayout>
+            <Button
+                android:id="@+id/btnCancel"
+                style="@style/BtnDanger"
+                android:layout_marginTop="8dp"
+                android:text="@string/cancel" />
+            <ProgressBar
+                android:id="@+id/progressBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:layout_marginTop="12dp"
+                android:max="100" />
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/ready"
+                android:textColor="@color/navy"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+            <TextView style="@style/FieldLabel" android:text="@string/log_title" />
+            <TextView
+                android:id="@+id/logText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_input"
+                android:padding="8dp"
+                android:minHeight="80dp"
+                android:textColor="@color/muted"
+                android:textSize="11sp"
+                android:lineSpacingExtra="2dp" />
+        </LinearLayout>
+
+        <!-- نتیجه -->
+        <LinearLayout
+            android:id="@+id/resultCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_result"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp"
+            android:visibility="gone">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/result_title"
+                android:textColor="@color/ok"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/resultText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="10dp">
+                <Button
+                    android:id="@+id/btnOpen"
+                    style="@style/BtnPrimary"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/open_pdf" />
+                <Button
+                    android:id="@+id/btnShare"
+                    style="@style/Btn"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/share_file" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/Hint"
+            android:gravity="center"
+            android:layout_marginBottom="16dp"
+            android:text="@string/version_line" />
+
+        <!-- میزبان مخفی WebView برای ساخت PDF -->
+        <FrameLayout
+            android:id="@+id/renderHost"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+    </LinearLayout>
+</ScrollView>
