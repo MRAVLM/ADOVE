@@ -116,6 +116,14 @@ source .venv/bin/activate
 - ساخت PDF با موتور چاپ WebView و فونت وزیرمتن داخل APK؛ ذخیره در `Downloads/ADOVE`
 
 فایل آماده: [`mobile/dist/ADOVE-Mobile-4.0.0-mobile.apk`](mobile/dist/ADOVE-Mobile-4.0.0-mobile.apk)
+دانلود مستقیم از ریلیز: [v4.0.0-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.0.0-mobile/ADOVE-Mobile-4.0.0-mobile.apk)
+
+SHA256 فایل APK:
+
+```
+d708a81160b33e32fe1fddd0c8bf69cd3ff5330f3f31816ffdc02148562c6077
+```
+
 راهنما، محدودیت‌ها و ساخت از منبع: [`mobile/README.md`](mobile/README.md)
 
 ## 🖥️ اپ دسکتاپ (Electron)

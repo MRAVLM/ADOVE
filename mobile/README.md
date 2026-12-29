@@ -14,6 +14,13 @@
 ## نصب APK
 
 فایل آماده: [`dist/ADOVE-Mobile-4.0.0-mobile.apk`](dist/ADOVE-Mobile-4.0.0-mobile.apk) (حدود ۲۴ مگابایت، اندروید ۸ به بالا).
+دانلود مستقیم از ریلیز: <https://github.com/MRAVLM/ADOVE/releases/download/v4.0.0-mobile/ADOVE-Mobile-4.0.0-mobile.apk>
+
+SHA256 برای `ADOVE-Mobile-4.0.0-mobile.apk`:
+
+```
+d708a81160b33e32fe1fddd0c8bf69cd3ff5330f3f31816ffdc02148562c6077
+```
 
 1. APK را روی گوشی کپی و نصب کنید (نصب از منابع نامشخص را اجازه دهید).
 2. اپ را باز کنید. در بخش «موتور صوت لوکال» اگر مدل نصب نیست، با اولین «ساخت جزوه» خودکار دانلود می‌شود (اینترنت لازم است؛ حدود ۱۱۶ مگابایت برای tiny).
