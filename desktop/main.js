@@ -91,6 +91,17 @@ app.whenReady().then(() => {
             `(function(){var t=document.querySelector('.tab[data-tab="${tab}"]');if(t)t.click();})()`);
         }
 
+        // تست ظاهری: کلیک روی یک دکمه و صبر تا پایان کار (مثلاً نصب TinyASR)
+        const clickArg = process.argv.find((arg) => arg.startsWith('--click='));
+        if (clickArg) {
+          const selector = clickArg.substring(8);
+          await win.webContents.executeJavaScript(
+            `(function(){var el=document.getElementById(${JSON.stringify(selector)})||document.querySelector(${JSON.stringify(selector)});if(el&&!el.disabled)el.click();})()`);
+          const waitArg = process.argv.find((arg) => arg.startsWith('--wait='));
+          const waitMs = waitArg ? Number(waitArg.substring(7)) || 0 : 0;
+          if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+
         win.show();
         win.focus();
         win.webContents.setBackgroundThrottling(false);

@@ -1,8 +1,8 @@
 {
   "name": "adoveh",
   "productName": "ADOVE",
-  "version": "3.5.0",
-  "description": "ADOVE — جزوه‌ساز کلاس‌های Adobe Connect",
+  "version": "3.6.0",
+  "description": "ADOVE - دانلودر ادوبی کانکت و سازنده جزوه",
   "main": "main.js",
-  "author": "MRAVLM"
+  "author": "ADOVE"
 }
