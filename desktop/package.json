@@ -1,8 +1,50 @@
 {
   "name": "adoveh",
   "productName": "ADOVE",
-  "version": "3.6.0",
+  "version": "4.1.4",
   "description": "ADOVE - دانلودر ادوبی کانکت و سازنده جزوه",
   "main": "main.js",
-  "author": "ADOVE"
+  "author": "ADOVE",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.mravlm.adove",
+    "productName": "ADOVE",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../adove_cli",
+        "to": "adove_cli",
+        "filter": ["**/*", "!**/__pycache__", "!**/*.log", "!**/.venv/**"]
+      },
+      {
+        "from": "../tools",
+        "to": "tools",
+        "filter": ["*.py", "*.json", "ffmpeg.exe", "swfrender.exe"]
+      }
+    ],
+    "win": {
+      "target": ["nsis"],
+      "icon": "logo.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "logo.ico",
+      "uninstallerIcon": "logo.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
 }

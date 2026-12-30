@@ -11,8 +11,10 @@ function resolveBase() {
     path.resolve(__dirname, '..'),
     path.resolve(__dirname, '..', '..'),
     path.resolve(__dirname, '..', '..', '..'),
+    process.resourcesPath || '',
+    path.join(process.resourcesPath || '', '..'),
     process.cwd()
-  ];
+  ].filter(Boolean);
   const configFile = path.join(__dirname, 'adove.config.json');
   try {
     if (fs.existsSync(configFile)) {
