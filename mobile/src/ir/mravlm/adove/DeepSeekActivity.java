@@ -219,13 +219,25 @@ public class DeepSeekActivity extends Activity {
                 if ("http".equals(scheme) || "https".equals(scheme)) {
                     return false;
                 }
-                // طرح‌های دیگر (مثل tel:, mailto:) به برنامهٔ مناسب سپرده می‌شوند.
-                try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-                    startActivity(intent);
-                } catch (Exception ignored) {
+                // فقط طرح‌های رایج کاربرمحور (تماس، ایمیل، پیامک) به بیرون سپرده می‌شوند.
+                if ("tel".equals(scheme) || "mailto".equals(scheme) || "sms".equals(scheme)) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(intent);
+                    } catch (Exception ignored) {
+                    }
+                    return true;
                 }
+                // سایر طرح‌ها (intent:, market:, طرح‌های اختصاصی اپ‌ها و ...) هرگز بیرون نمی‌روند
+                // تا از بسته‌شدن/پرتاب شدن اپ جلوگیری شود.
                 return true;
+            }
+        });
+        // جلوگیری از بازشدن پنجره/تب جدید (که می‌تواند به مرورگر بیرونی پرتاب شود).
+        webView.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
+                return false;
             }
         });
         webView.loadUrl(DEEPSEEK_URL);
