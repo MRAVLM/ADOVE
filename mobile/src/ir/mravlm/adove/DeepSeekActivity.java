@@ -213,9 +213,19 @@ public class DeepSeekActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
-                // لینک‌های بیرونی (مثل صفحه راهنما) داخل خود WebView می‌مانند تا نشست حفظ شود.
-                return !(host.endsWith("deepseek.com") || host.endsWith("chat.deepseek.com"));
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+                // همهٔ نشانی‌های وب داخل خود WebView باز می‌شوند تا نشست حفظ شود و
+                // کاربر به مرورگر بیرونی پرتاب نشود (ساخت جزوه خودکار بماند).
+                if ("http".equals(scheme) || "https".equals(scheme)) {
+                    return false;
+                }
+                // طرح‌های دیگر (مثل tel:, mailto:) به برنامهٔ مناسب سپرده می‌شوند.
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                }
+                return true;
             }
         });
         webView.loadUrl(DEEPSEEK_URL);

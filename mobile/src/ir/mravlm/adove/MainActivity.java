@@ -237,6 +237,25 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        // در حالت پردازش، کاربر بتواند از اپ خارج شود: لغو و بستن.
+        if (running) {
+            cancelFlag.set(true);
+            setStatus("در حال توقف و خروج…");
+            toast("کار متوقف شد؛ اپ بسته می‌شود.");
+            // کمی صبر تا نخ پس‌زمینه بتواند پاک‌سازی کند
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    finish();
+                }
+            }, 300);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQ_CONNECT) {
             CompletableFuture<Boolean> future = pendingConnect;
