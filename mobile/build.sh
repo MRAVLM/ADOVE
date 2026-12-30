@@ -8,7 +8,7 @@ MOBILE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPS="$MOBILE_DIR/.deps"
 BUILD="$MOBILE_DIR/.build"
 DIST="$MOBILE_DIR/dist"
-VERSION="4.1.0-mobile"
+VERSION="4.1.1-mobile"
 
 : "${JAVA_HOME:?JAVA_HOME را روی مسیر JDK 17 بگذارید}"
 : "${ANDROID_HOME:?ANDROID_HOME را روی مسیر Android SDK بگذارید}"
@@ -64,7 +64,7 @@ echo ">> aapt2 link"
   --java "$BUILD/gen" \
   -A "$MOBILE_DIR/assets" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 2 --version-name "$VERSION" \
+  --version-code 3 --version-name "$VERSION" \
   --no-version-vectors
 
 # ۲) کامپایل جاوا

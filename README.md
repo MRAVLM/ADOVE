@@ -114,19 +114,19 @@ source .venv/bin/activate
 - پردازش صوت **لوکال روی گوشی** با Whisper (sherpa-onnx) و دانلود خودکار مدل
 - تصحیح املایی آفلاین با همان دیکشنری دسکتاپ
 - ساخت جزوه با **وب دیپ‌سیک بدون کلید API** در WebView (سبک KeylessAgent) یا جزوه ساده آفلاین (اولما حذف شد)
-- **استخراج خودکار صوت کلاس‌های Adobe Connect** از لینک کلاس (بسته ضبط را می‌گیرد، صدای `cameraVoip` را رمزگشایی می‌کند؛ اگر کلاس ورود بخواهد پنجره ورود باز می‌شود)
+- **استخراج خودکار صوت کلاس‌های Adobe Connect** از لینک کلاس (بسته ضبط را می‌گیرد، صدای `cameraVoip` را رمزگشایی می‌کند؛ اگر کلاس ورود بخواهد پنجره ورود باز می‌شود). نسخه ۴٫۱٫۱: پشتیبانی از Nellymoser ۲۲/۱۶/۱۱/۸ کیلوهرتز، AAC داخل FLV و MP3 داخل FLV، ترتیب درست قطعه‌ها و نمایش دلیل خطا در گزارش
 - ساخت PDF با موتور چاپ WebView و فونت وزیرمتن داخل APK؛ ذخیره در `Downloads/ADOVE`
 - قانون واحد دانلود: هر چیزی که دانلود شد (مدل یا صوت لینک) تا وقتی حذف نشود دکمه دانلود ندارد و به جای آن دکمه حذف نشان داده می‌شود
 - رفع کرش «ساخت جزوه» (ساخت PDF WebView دیگر برنامه را نمی‌بندد) و ثبت خطا در `ADOVE-crash.txt`
 - فوتر «ساخته شده توسط MRAVLM» با لینک <https://github.com/MRAVLM> در همه صفحه‌ها؛ آیکون بدون پس‌زمینه اضافه
 
-فایل آماده: [`mobile/dist/ADOVE-Mobile-4.1.0-mobile.apk`](mobile/dist/ADOVE-Mobile-4.1.0-mobile.apk)
-دانلود مستقیم از ریلیز: [v4.1.0-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.1.0-mobile/ADOVE-Mobile-4.1.0-mobile.apk)
+فایل آماده: [`mobile/dist/ADOVE-Mobile-4.1.1-mobile.apk`](mobile/dist/ADOVE-Mobile-4.1.1-mobile.apk)
+دانلود مستقیم از ریلیز: [v4.1.1-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.1.1-mobile/ADOVE-Mobile-4.1.1-mobile.apk)
 
 SHA256 فایل APK:
 
 ```
-7b3a68ae3f793e3bae322269aa98f59300fbe35d808b523812573d17f6511fcf
+ae07dcd993cbc25ff06540cfa8efc6c2273b5cd355115c26bbd276c8581eb9cf
 ```
 
 > ✅ این برنامه خطر ندارد. هشدارهایی که برنامه‌های دیگر (مثل Play Protect یا مرورگرها) نشان می‌دهند به خاطر غیررسمی بودن و نصب مستقیم این برنامه است.

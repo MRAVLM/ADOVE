@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">ADOVE</string>
     <string name="app_sub">جزوه‌ساز هوشمند کلاس‌ها</string>
-    <string name="version_line">ADOVE موبایل — نسخه ۴٫۱ (مبتنی بر ADOVE دسکتاپ)</string>
+    <string name="version_line">ADOVE موبایل — نسخه ۴٫۱٫۱ (مبتنی بر ADOVE دسکتاپ)</string>
     <string name="safe_note">این برنامه خطر ندارد. اگر Play Protect یا مرورگر هشدار داد، به خاطر غیررسمی بودن و نصب مستقیم این برنامه است.</string>
     <string name="footer_made_by">ساخته شده توسط MRAVLM</string>
 

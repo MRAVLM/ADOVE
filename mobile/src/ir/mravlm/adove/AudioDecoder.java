@@ -5,8 +5,11 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -278,6 +281,288 @@ final class AudioDecoder {
                 }
             }
             extractor.release();
+        }
+    }
+
+    // ------------------------- FLV: AAC / MP3 -------------------------
+
+    /** خواندن AudioSpecificConfig از فایل FLV (اگر صوت AAC باشد). */
+    static byte[] findFlvAsc(RandomAccessFile raf) throws IOException {
+        long len = raf.length();
+        long pos = flvStart(raf);
+        byte[] tag = new byte[11];
+        while (pos + 11 <= len) {
+            raf.seek(pos);
+            raf.readFully(tag);
+            int type = tag[0] & 0xFF;
+            int size = ((tag[1] & 0xFF) << 16) | ((tag[2] & 0xFF) << 8) | (tag[3] & 0xFF);
+            long next = pos + 11 + size + 4L;
+            if (size <= 0 || next > len) {
+                break;
+            }
+            if (type == 8 && size > 2) {
+                int head = raf.read();
+                int packetType = raf.read();
+                if (head >= 0 && ((head >> 4) & 0x0F) == 10 && packetType == 0) {
+                    byte[] asc = new byte[size - 2];
+                    raf.readFully(asc);
+                    return asc;
+                }
+            }
+            pos = next;
+        }
+        return null;
+    }
+
+    /** شروع داده‌های FLV (بعد از هدر و PreviousTagSize0). */
+    private static long flvStart(RandomAccessFile raf) throws IOException {
+        if (raf.length() < 13) {
+            throw new IOException("فایل FLV خیلی کوتاه است.");
+        }
+        byte[] head = new byte[13];
+        raf.seek(0);
+        raf.readFully(head);
+        if (head[0] != 'F' || head[1] != 'L' || head[2] != 'V') {
+            throw new IOException("فایل FLV نیست.");
+        }
+        long offset = ((head[5] & 0xFFL) << 24) | ((head[6] & 0xFFL) << 16)
+                | ((head[7] & 0xFFL) << 8) | (head[8] & 0xFFL);
+        if (offset < 9) {
+            offset = 9;
+        }
+        return offset + 4;
+    }
+
+    /** پخش یکایک فریم‌های خام AAC از داخل FLV. */
+    static final class FlvAacReader {
+        private final RandomAccessFile raf;
+        private final byte[] tag = new byte[11];
+        private long pos;
+        byte[] frame = new byte[2048];
+
+        FlvAacReader(RandomAccessFile raf) throws IOException {
+            this.raf = raf;
+            this.pos = flvStart(raf);
+        }
+
+        /** فریم بعدی AAC را در frame می‌گذارد و طولش را برمی‌گرداند؛ -1 در پایان. */
+        int next() throws IOException {
+            long len = raf.length();
+            while (pos + 11 <= len) {
+                raf.seek(pos);
+                raf.readFully(tag);
+                int type = tag[0] & 0xFF;
+                int size = ((tag[1] & 0xFF) << 16) | ((tag[2] & 0xFF) << 8) | (tag[3] & 0xFF);
+                long next = pos + 11 + size + 4L;
+                if (size <= 0 || next > len) {
+                    break;
+                }
+                if (type == 8 && size > 2) {
+                    int head = raf.read();
+                    int packetType = raf.read();
+                    if (head >= 0 && ((head >> 4) & 0x0F) == 10 && packetType == 1) {
+                        int payload = size - 2;
+                        if (frame.length < payload) {
+                            frame = new byte[payload];
+                        }
+                        raf.readFully(frame, 0, payload);
+                        pos = next;
+                        return payload;
+                    }
+                }
+                pos = next;
+            }
+            return -1;
+        }
+    }
+
+    /** رمزگشایی صدای AAC داخل FLV بدون نیاز به MediaExtractor. */
+    static long decodeFlvAac(File file, Sink sink) throws Exception {
+        byte[] asc;
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            asc = findFlvAsc(raf);
+        }
+        if (asc == null || asc.length < 2) {
+            throw new IOException("پیکربندی AAC در FLV پیدا نشد.");
+        }
+        int[] info = parseAudioSpecificConfig(asc);
+        int rate = Math.max(8000, info[0]);
+        int channels = info[1];
+        PcmConverter converter = new PcmConverter(RATE, 1, sink);
+        MediaCodec codec = null;
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            MediaFormat format = MediaFormat.createAudioFormat("audio/mp4a-latm", rate, channels);
+            format.setByteBuffer("csd-0", ByteBuffer.wrap(asc));
+            codec = MediaCodec.createDecoderByType("audio/mp4a-latm");
+            codec.configure(format, null, null, 0);
+            codec.start();
+
+            FlvAacReader reader = new FlvAacReader(raf);
+            PcmConverter target = new PcmConverter(rate, channels, converter.sink);
+            MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+            boolean inputDone = false;
+            boolean outputDone = false;
+            int idle = 0;
+            long pts = 0;
+            long ptsStep = 1024L * 1000000L / rate;
+            while (!outputDone) {
+                if (!inputDone) {
+                    int inIndex = codec.dequeueInputBuffer(10000);
+                    if (inIndex >= 0) {
+                        ByteBuffer input = codec.getInputBuffer(inIndex);
+                        int size = input == null ? -1 : reader.next();
+                        if (size < 0) {
+                            codec.queueInputBuffer(inIndex, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            inputDone = true;
+                        } else {
+                            input.clear();
+                            input.put(reader.frame, 0, size);
+                            codec.queueInputBuffer(inIndex, 0, size, pts, 0);
+                            pts += ptsStep;
+                        }
+                        idle = 0;
+                    }
+                }
+                int outIndex = codec.dequeueOutputBuffer(bufferInfo, 10000);
+                if (outIndex >= 0) {
+                    ByteBuffer output = codec.getOutputBuffer(outIndex);
+                    if (output != null && bufferInfo.size > 0) {
+                        byte[] pcm = new byte[bufferInfo.size];
+                        output.position(bufferInfo.offset);
+                        output.get(pcm, 0, bufferInfo.size);
+                        target.feed(pcm16ToMono(pcm, target.channels));
+                    }
+                    boolean eos = (bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                    codec.releaseOutputBuffer(outIndex, false);
+                    if (eos) {
+                        outputDone = true;
+                    }
+                    idle = 0;
+                } else if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    MediaFormat outFormat = codec.getOutputFormat();
+                    int outRate = outFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)
+                            ? outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE) : target.inRate;
+                    int outChannels = outFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)
+                            ? outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : target.channels;
+                    if (outRate != target.inRate || outChannels != target.channels) {
+                        target.flushInto(converter);
+                        target = new PcmConverter(Math.max(8000, outRate), Math.max(1, outChannels), converter.sink);
+                    }
+                    idle = 0;
+                } else {
+                    idle++;
+                    if (idle > 900) {
+                        throw new IOException("رمزگشایی AAC متوقف شد.");
+                    }
+                }
+            }
+            target.flushInto(converter);
+        } finally {
+            if (codec != null) {
+                try {
+                    codec.stop();
+                } catch (Exception ignored) {
+                }
+                try {
+                    codec.release();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return converter.finish();
+    }
+
+    /** نرخ و تعداد کانال را از AudioSpecificConfig می‌خواند. */
+    static int[] parseAudioSpecificConfig(byte[] asc) {
+        int objectType = readMsbBits(asc, 0, 5);
+        int freqIndex = readMsbBits(asc, 5, 4);
+        int channels = readMsbBits(asc, 9, 4);
+        int bit = 13;
+        int rate = aacSampleRate(freqIndex);
+        if (freqIndex == 15) {
+            rate = readMsbBits(asc, 13, 24);
+            bit = 37;
+        }
+        if (objectType == 5 || objectType == 29) {
+            int extIndex = readMsbBits(asc, bit, 4);
+            int extRate = extIndex == 15 ? readMsbBits(asc, bit + 4, 24) : aacSampleRate(extIndex);
+            if (extRate > 0) {
+                rate = extRate;
+            }
+        }
+        if (rate <= 0) {
+            rate = 44100;
+        }
+        if (channels <= 0 || channels > 8) {
+            channels = 1;
+        }
+        return new int[]{rate, channels};
+    }
+
+    private static int readMsbBits(byte[] data, int bitPos, int count) {
+        int value = 0;
+        for (int i = 0; i < count; i++) {
+            int pos = bitPos + i;
+            int bit = pos / 8 < data.length ? (data[pos / 8] >> (7 - (pos % 8))) & 1 : 0;
+            value = (value << 1) | bit;
+        }
+        return value;
+    }
+
+    private static int aacSampleRate(int index) {
+        int[] rates = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350};
+        return index >= 0 && index < rates.length ? rates[index] : 0;
+    }
+
+    /** جداکردن فریم‌های MP3 از داخل FLV در یک جریان خروجی. تعداد فریم‌ها را برمی‌گرداند. */
+    static int copyFlvMp3(File file, OutputStream os) throws IOException {
+        int frames = 0;
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            long len = raf.length();
+            long pos = flvStart(raf);
+            byte[] tag = new byte[11];
+            while (pos + 11 <= len) {
+                raf.seek(pos);
+                raf.readFully(tag);
+                int type = tag[0] & 0xFF;
+                int size = ((tag[1] & 0xFF) << 16) | ((tag[2] & 0xFF) << 8) | (tag[3] & 0xFF);
+                long next = pos + 11 + size + 4L;
+                if (size <= 0 || next > len) {
+                    break;
+                }
+                if (type == 8 && size > 1) {
+                    int head = raf.read();
+                    int format = head < 0 ? -1 : (head >> 4) & 0x0F;
+                    if (format == 2 || format == 14) {
+                        byte[] payload = new byte[size - 1];
+                        raf.readFully(payload);
+                        os.write(payload);
+                        frames++;
+                    }
+                }
+                pos = next;
+            }
+        }
+        return frames;
+    }
+
+    /** رمزگشایی صدای MP3 داخل FLV: فریم‌ها جدا و با MediaExtractor گوشی پخش می‌شوند. */
+    static long decodeFlvMp3(File file, Sink sink) throws Exception {
+        File tmp = new File(file.getParentFile(), file.getName() + ".mp3tmp");
+        int frames;
+        try (OutputStream os = new BufferedOutputStream(new FileOutputStream(tmp), 131072)) {
+            frames = copyFlvMp3(file, os);
+        }
+        if (frames == 0) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return 0;
+        }
+        try {
+            return decode(tmp, sink);
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
         }
     }
 
