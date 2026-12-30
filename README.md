@@ -120,13 +120,13 @@ source .venv/bin/activate
 - رفع کرش «ساخت جزوه» (ساخت PDF WebView دیگر برنامه را نمی‌بندد) و ثبت خطا در `ADOVE-crash.txt`
 - فوتر «ساخته شده توسط MRAVLM» با لینک <https://github.com/MRAVLM> در همه صفحه‌ها؛ آیکون بدون پس‌زمینه اضافه
 
-فایل آماده: [`mobile/dist/ADOVE-Mobile-4.1.1-mobile.apk`](mobile/dist/ADOVE-Mobile-4.1.1-mobile.apk)
-دانلود مستقیم از ریلیز: [v4.1.1-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.1.1-mobile/ADOVE-Mobile-4.1.1-mobile.apk)
+فایل آماده: [`mobile/dist/ADOVE-Mobile-4.1.2-mobile.apk`](mobile/dist/ADOVE-Mobile-4.1.2-mobile.apk)
+دانلود مستقیم از ریلیز: [v4.1.2-mobile](https://github.com/MRAVLM/ADOVE/releases/download/v4.1.2-mobile/ADOVE-Mobile-4.1.2-mobile.apk)
 
 SHA256 فایل APK:
 
 ```
-ae07dcd993cbc25ff06540cfa8efc6c2273b5cd355115c26bbd276c8581eb9cf
+9f2597545413ab247a24124b597ae63de59e17c75d6ca60283c14bcba9da80e2
 ```
 
 > ✅ این برنامه خطر ندارد. هشدارهایی که برنامه‌های دیگر (مثل Play Protect یا مرورگرها) نشان می‌دهند به خاطر غیررسمی بودن و نصب مستقیم این برنامه است.

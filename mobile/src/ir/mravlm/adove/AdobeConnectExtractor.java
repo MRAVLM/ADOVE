@@ -166,7 +166,8 @@ final class AdobeConnectExtractor {
             throw new IOException("ساخت پوشه موقت ممکن نشد.");
         }
         List<File> flvs = new ArrayList<>();
-        List<File> otherFlvs = new ArrayList<>();
+        List<File> screenFlvs = new ArrayList<>();
+        List<File> miscFlvs = new ArrayList<>();
         List<File> audios = new ArrayList<>();
         HttpURLConnection conn = null;
         try {
@@ -224,13 +225,6 @@ final class AdobeConnectExtractor {
                     String baseName = (slash >= 0 ? name.substring(slash + 1) : name);
                     String lower = baseName.toLowerCase(Locale.ROOT);
                     boolean isFlv = lower.endsWith(".flv");
-                    if (isFlv && lower.startsWith("screenshare")) {
-                        // اسکرین‌شیر ضبط صوت ندارد.
-                        done += drain(zipIn, cancel, null);
-                        report(progress, done, total, lastReport, "دریافت بسته ضبط کلاس");
-                        lastReport = done;
-                        continue;
-                    }
                     boolean isAudio = false;
                     for (String ext : AUDIO_EXT) {
                         if (lower.endsWith(ext)) {
@@ -264,8 +258,10 @@ final class AdobeConnectExtractor {
                     if (isFlv) {
                         if (lower.startsWith("cameravoip")) {
                             flvs.add(out);
+                        } else if (lower.startsWith("screenshare")) {
+                            screenFlvs.add(out);
                         } else {
-                            otherFlvs.add(out);
+                            miscFlvs.add(out);
                         }
                     } else {
                         audios.add(out);
@@ -282,41 +278,57 @@ final class AdobeConnectExtractor {
         if (cancel != null && cancel.get()) {
             throw new IOException("استخراج صوت لغو شد.");
         }
-        if (flvs.isEmpty() && otherFlvs.isEmpty() && audios.isEmpty()) {
+        if (flvs.isEmpty() && screenFlvs.isEmpty() && miscFlvs.isEmpty() && audios.isEmpty()) {
             throw new IOException("در بسته کلاس فایل صوتی پیدا نشد.");
         }
-        if (flvs.isEmpty()) {
-            // اگر نام cameraVoip نبود، بقیه FLVها را امتحان کن.
-            flvs.addAll(otherFlvs);
-            otherFlvs.clear();
-        } else {
-            for (File other : otherFlvs) {
-                //noinspection ResultOfMethodCallIgnored
-                other.delete();
-            }
-            otherFlvs.clear();
+        // بکت‌ها به ترتیب اولویت: cameraVoip → screenshare → بقیه FLVها.
+        List<List<File>> buckets = new ArrayList<>();
+        if (!flvs.isEmpty()) {
+            buckets.add(flvs);
+        }
+        if (!screenFlvs.isEmpty()) {
+            buckets.add(screenFlvs);
+        }
+        if (!miscFlvs.isEmpty()) {
+            buckets.add(miscFlvs);
+        }
+        int totalFlvCount = 0;
+        for (List<File> b : buckets) {
+            totalFlvCount += b.size();
         }
         sortSegments(flvs);
+        sortSegments(screenFlvs);
+        sortSegments(miscFlvs);
         File wav = new File(workDir, "connect-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".wav");
         WavWriter writer = new WavWriter(wav);
         int decoded = 0;
         StringBuilder diag = new StringBuilder();
-        int totalFiles = Math.max(1, flvs.size() + audios.size());
+        int totalFiles = Math.max(1, totalFlvCount + audios.size());
         try {
             int doneFiles = 0;
-            for (File flv : flvs) {
-                if (cancel != null && cancel.get()) {
-                    throw new IOException("استخراج صوت لغو شد.");
+            for (List<File> bucket : buckets) {
+                if (writer.dataBytes() >= 3200) {
+                    break;
                 }
-                doneFiles++;
-                int pct = 45 + doneFiles * 40 / totalFiles;
-                progress.onProgress(Math.min(89, pct), "تبدیل صوت کلاس به متن (فایل " + doneFiles + ")…");
-                writer.resetResample();
-                if (decodeFlvFile(flv, writer, cancel, diag)) {
-                    decoded++;
+                for (File flv : bucket) {
+                    if (cancel != null && cancel.get()) {
+                        throw new IOException("استخراج صوت لغو شد.");
+                    }
+                    doneFiles++;
+                    int pct = 45 + doneFiles * 40 / totalFiles;
+                    progress.onProgress(Math.min(89, pct), "تبدیل صوت کلاس به متن (فایل " + doneFiles + ")…");
+                    writer.resetResample();
+                    if (decodeFlvFile(flv, writer, cancel, diag)) {
+                        decoded++;
+                    }
                 }
-                //noinspection ResultOfMethodCallIgnored
-                flv.delete();
+            }
+            // حذف همه فایل‌های FLV بعد از پردازش.
+            for (List<File> bucket : buckets) {
+                for (File flv : bucket) {
+                    //noinspection ResultOfMethodCallIgnored
+                    flv.delete();
+                }
             }
             for (File audio : audios) {
                 if (cancel != null && cancel.get()) {
@@ -360,6 +372,7 @@ final class AdobeConnectExtractor {
             if (decodeFlvAudio(flv, writer, cancel)) {
                 return true;
             }
+            addDiag(diag, flv.getName(), "بدون تگ صوت یا کدک ناشناخته");
         } catch (Exception e) {
             addDiag(diag, flv.getName(), e.getMessage());
         }
@@ -535,6 +548,10 @@ final class AdobeConnectExtractor {
                         // MP3 داخل FLV
                         raf.seek(0);
                         return decodeMp3Flv(flv, writer);
+                    } else if (soundFormat == 0 || soundFormat == 3) {
+                        // PCM داخل FLV
+                        raf.seek(0);
+                        return decodePcmFlv(flv, writer);
                     } else {
                         // کدک ناشناخته: MediaExtractor گوشی را امتحان کن.
                         raf.seek(0);
@@ -560,9 +577,105 @@ final class AdobeConnectExtractor {
                 }
                 raf.seek(next);
             }
+            if (!any) {
+                if (soundFormat < 0) {
+                    throw new IOException("بدون تگ صوت (فقط تصویر/اسکریپت)");
+                }
+                throw new IOException("هیچ بلوک صوتی رمزگشایی نشد (کدک " + soundFormat + ")");
+            }
             return any;
         } finally {
             raf.close();
+        }
+    }
+
+    /** PCM (SoundFormat 0/3) داخل FLV را به WAV می‌نویسد. */
+    private static boolean decodePcmFlv(File flv, WavWriter writer) throws Exception {
+        try (RandomAccessFile raf = new RandomAccessFile(flv, "r")) {
+            byte[] head = new byte[13];
+            if (raf.length() < 13) {
+                return false;
+            }
+            raf.readFully(head);
+            if (head[0] != 'F' || head[1] != 'L' || head[2] != 'V') {
+                return false;
+            }
+            long dataOffset = ((head[5] & 0xFFL) << 24) | ((head[6] & 0xFFL) << 16)
+                    | ((head[7] & 0xFFL) << 8) | (head[8] & 0xFFL);
+            if (dataOffset < 9) {
+                dataOffset = 9;
+            }
+            raf.seek(dataOffset + 4);
+            int soundFormat = -1, soundRate = 0, soundSize = 0, soundType = 0;
+            boolean any = false;
+            byte[] tagHeader = new byte[11];
+            while (raf.getFilePointer() + 11 <= raf.length()) {
+                raf.readFully(tagHeader);
+                int type = tagHeader[0] & 0xFF;
+                int size = ((tagHeader[1] & 0xFF) << 16) | ((tagHeader[2] & 0xFF) << 8) | (tagHeader[3] & 0xFF);
+                long next = raf.getFilePointer() + size + 4L;
+                if (size <= 0 || next > raf.length()) {
+                    break;
+                }
+                if (type != 8) {
+                    raf.seek(next);
+                    continue;
+                }
+                int first = raf.read();
+                if (first < 0) {
+                    break;
+                }
+                int payload = size - 1;
+                if (soundFormat < 0) {
+                    soundFormat = (first >> 4) & 0x0F;
+                    soundRate = (first >> 2) & 0x03;
+                    soundSize = (first >> 1) & 0x01;
+                    soundType = first & 0x01;
+                    if (soundFormat != 0 && soundFormat != 3) {
+                        return false;
+                    }
+                }
+                if (payload > 0) {
+                    byte[] data = new byte[payload];
+                    raf.readFully(data);
+                    int bytesPerSample = soundSize == 1 ? 2 : 1;
+                    int channels = soundType == 1 ? 2 : 1;
+                    int frameBytes = bytesPerSample * channels;
+                    int frames = payload / frameBytes;
+                    if (frames > 0) {
+                        float[] mono = new float[frames];
+                        for (int i = 0; i < frames; i++) {
+                            float sum = 0f;
+                            int off = i * frameBytes;
+                            for (int c = 0; c < channels; c++) {
+                                float v;
+                                int idx = off + c * bytesPerSample;
+                                if (bytesPerSample == 2) {
+                                    int raw;
+                                    if (soundFormat == 3) {
+                                        raw = (data[idx] & 0xFF) | ((data[idx + 1]) << 8);
+                                    } else {
+                                        raw = ((data[idx]) << 8) | (data[idx + 1] & 0xFF);
+                                    }
+                                    v = raw / 32768f;
+                                } else {
+                                    v = ((data[idx] & 0xFF) - 128) / 128f;
+                                }
+                                sum += v;
+                            }
+                            mono[i] = sum / channels;
+                        }
+                        int rate = soundRate == 3 ? 44100 : soundRate == 2 ? 22050 : soundRate == 1 ? 11025 : 5512;
+                        writer.writeAtRate(mono, frames, rate);
+                        any = true;
+                    }
+                }
+                raf.seek(next);
+            }
+            if (!any && soundFormat < 0) {
+                throw new IOException("بدون تگ صوت (فقط تصویر/اسکریپت)");
+            }
+            return any;
         }
     }
 
