@@ -48,7 +48,7 @@ final class AdobeConnectExtractor {
         void onProgress(int percent, String note) throws Exception;
     }
 
-    private static final String[] AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac", ".mp4", ".m4s", ".ts", ".webm"};
+    private static final String[] AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac", ".mp4", ".m4s", ".ts", ".webm", ".f4v", ".f4a", ".m4v", ".mov", ".mkv", ".weba", ".oga", ".opus", ".wma", ".avi", ".mpg", ".mpeg", ".3gp", ".3g2"};
 
     private AdobeConnectExtractor() {
     }
@@ -169,6 +169,8 @@ final class AdobeConnectExtractor {
         List<File> screenFlvs = new ArrayList<>();
         List<File> miscFlvs = new ArrayList<>();
         List<File> audios = new ArrayList<>();
+        List<File> otherFiles = new ArrayList<>();
+        List<String> zipEntries = new ArrayList<>();
         HttpURLConnection conn = null;
         try {
             URL u = new URL(zip);
@@ -226,6 +228,7 @@ final class AdobeConnectExtractor {
                     String lower = baseName.toLowerCase(Locale.ROOT);
                     boolean isFlv = lower.endsWith(".flv");
                     boolean isAudio = false;
+                    zipEntries.add(baseName);
                     for (String ext : AUDIO_EXT) {
                         if (lower.endsWith(ext)) {
                             isAudio = true;
@@ -233,10 +236,25 @@ final class AdobeConnectExtractor {
                         }
                     }
                     if (!isFlv && !isAudio) {
-                        // بقیه فایل‌ها (اسکرین‌شیر، XML، PDF و…) را ذخیره نمی‌کنیم.
-                        done += drain(zipIn, cancel, null);
+                        // فایل با پسوند ناشناخته: به‌هرحال ذخیره می‌کنیم تا بعداً برای صوت امتحان شود.
+                        File out = new File(dir, (index++) + "-" + baseName);
+                        try (OutputStream os = new FileOutputStream(out)) {
+                            byte[] buffer = new byte[131072];
+                            int n;
+                            while ((n = zipIn.read(buffer)) > 0) {
+                                if (cancel != null && cancel.get()) {
+                                    throw new IOException("استخراج صوت لغو شد.");
+                                }
+                                os.write(buffer, 0, n);
+                                done += n;
+                                if (done - lastReport > 524288) {
+                                    lastReport = done;
+                                    report(progress, done, total, lastReport, "دریافت بسته ضبط کلاس");
+                                }
+                            }
+                        }
+                        otherFiles.add(out);
                         report(progress, done, total, lastReport, "دریافت بسته ضبط کلاس");
-                        lastReport = done;
                         continue;
                     }
                     File out = new File(dir, (index++) + "-" + baseName);
@@ -278,7 +296,7 @@ final class AdobeConnectExtractor {
         if (cancel != null && cancel.get()) {
             throw new IOException("استخراج صوت لغو شد.");
         }
-        if (flvs.isEmpty() && screenFlvs.isEmpty() && miscFlvs.isEmpty() && audios.isEmpty()) {
+        if (flvs.isEmpty() && screenFlvs.isEmpty() && miscFlvs.isEmpty() && audios.isEmpty() && otherFiles.isEmpty()) {
             throw new IOException("در بسته کلاس فایل صوتی پیدا نشد.");
         }
         // بکت‌ها به ترتیب اولویت: cameraVoip → screenshare → بقیه FLVها.
@@ -303,7 +321,7 @@ final class AdobeConnectExtractor {
         WavWriter writer = new WavWriter(wav);
         int decoded = 0;
         StringBuilder diag = new StringBuilder();
-        int totalFiles = Math.max(1, totalFlvCount + audios.size());
+        int totalFiles = Math.max(1, totalFlvCount + audios.size() + otherFiles.size());
         try {
             int doneFiles = 0;
             for (List<File> bucket : buckets) {
@@ -354,6 +372,30 @@ final class AdobeConnectExtractor {
                 //noinspection ResultOfMethodCallIgnored
                 audio.delete();
             }
+            for (File other : otherFiles) {
+                if (cancel != null && cancel.get()) {
+                    throw new IOException("استخراج صوت لغو شد.");
+                }
+                doneFiles++;
+                int pct = 45 + doneFiles * 40 / totalFiles;
+                progress.onProgress(Math.min(89, pct), "تبدیل صوت کلاس به متن (فایل " + doneFiles + ")…");
+                try {
+                    final long[] got = {0};
+                    AudioDecoder.decode(other, (samples, startSample) -> {
+                        writer.write(samples, samples.length);
+                        got[0] += samples.length;
+                    });
+                    if (got[0] > 0) {
+                        decoded++;
+                    } else {
+                        addDiag(diag, other.getName(), "صوت خالی");
+                    }
+                } catch (Exception e) {
+                    addDiag(diag, other.getName(), e.getMessage());
+                }
+                //noinspection ResultOfMethodCallIgnored
+                other.delete();
+            }
         } finally {
             writer.close();
         }
@@ -361,6 +403,16 @@ final class AdobeConnectExtractor {
             //noinspection ResultOfMethodCallIgnored
             wav.delete();
             String detail = diag.length() == 0 ? "" : " (" + diag + ")";
+            if (!zipEntries.isEmpty()) {
+                String list = "";
+                for (String z : zipEntries) {
+                    if (list.length() > 0) {
+                        list += ", ";
+                    }
+                    list += z;
+                }
+                detail += " [بسته: " + list + "]";
+            }
             throw new IOException("صوتی در ضبط کلاس پیدا نشد یا کدک آن پشتیبانی نمی‌شود." + detail);
         }
         return wav;
@@ -489,104 +541,158 @@ final class AdobeConnectExtractor {
 
     /** یک FLV صوتی را رمزگشایی و در WAV می‌نویسد. true اگر صدا داشت. */
     private static boolean decodeFlvAudio(File flv, WavWriter writer, AtomicBoolean cancel) throws Exception {
-        RandomAccessFile raf = new RandomAccessFile(flv, "r");
-        try {
-            byte[] head = new byte[13];
+        try (RandomAccessFile raf = new RandomAccessFile(flv, "r")) {
             if (raf.length() < 13) {
                 return false;
             }
+            byte[] head = new byte[13];
             raf.readFully(head);
             if (head[0] != 'F' || head[1] != 'L' || head[2] != 'V') {
                 raf.seek(0);
                 return decodeWithMediaCodec(flv, writer);
             }
-            long dataOffset = ((head[5] & 0xFFL) << 24) | ((head[6] & 0xFFL) << 16) | ((head[7] & 0xFFL) << 8) | (head[8] & 0xFFL);
+            long dataOffset = ((head[5] & 0xFFL) << 24) | ((head[6] & 0xFFL) << 16)
+                    | ((head[7] & 0xFFL) << 8) | (head[8] & 0xFFL);
             if (dataOffset < 9) {
                 dataOffset = 9;
             }
-            raf.seek(dataOffset + 4);
-            int soundFormat = -1;
-            int sampleRate = 16000;
-            boolean nelly = false;
-            NellymoserDecoder decoder = null;
+            // تگ‌های صوتی را اول به روش استاندارد و سپس با پویش بایتی پیدا کن.
+            List<long[]> audioTags = new ArrayList<>(); // {payloadStart, payloadSize}
+            int[] typeCounts = new int[256];
+            for (long start : new long[]{dataOffset + 4, 9L}) {
+                List<long[]> found = sequentialAudioTags(raf, start, typeCounts);
+                if (!found.isEmpty()) {
+                    audioTags = found;
+                    break;
+                }
+            }
+            if (audioTags.isEmpty()) {
+                typeCounts = new int[256];
+                audioTags = scanAudioTags(raf, typeCounts);
+            }
+            // شمارش نوع تگ‌ها برای گزارش.
+            StringBuilder tc = new StringBuilder();
+            for (int t = 0; t < 256; t++) {
+                if (typeCounts[t] > 0) {
+                    if (tc.length() > 0) {
+                        tc.append(",");
+                    }
+                    tc.append(t).append("=").append(typeCounts[t]);
+                }
+            }
+            if (audioTags.isEmpty()) {
+                throw new IOException("بدون تگ صوت (فقط تصویر/اسکریپت) [تگ‌ها: " + (tc.length() == 0 ? "هیچ" : tc) + "]");
+            }
+            raf.seek(audioTags.get(0)[0]);
+            int first = raf.read();
+            if (first < 0) {
+                throw new IOException("بدون تگ صوت (فقط تصویر/اسکریپت)");
+            }
+            int soundFormat = (first >> 4) & 0x0F;
+            if (soundFormat == 10) {
+                raf.seek(0);
+                return decodeAacFlv(flv, writer);
+            } else if (soundFormat == 2 || soundFormat == 14) {
+                raf.seek(0);
+                return decodeMp3Flv(flv, writer);
+            } else if (soundFormat == 0 || soundFormat == 3) {
+                raf.seek(0);
+                return decodePcmFlv(flv, writer);
+            } else if (soundFormat != 4 && soundFormat != 5 && soundFormat != 6) {
+                raf.seek(0);
+                return decodeWithMediaCodec(flv, writer);
+            }
+            // Nellymoser
+            int sampleRate = soundFormat == 4 ? 16000 : (soundFormat == 5 ? 8000 : nellyRate6(first));
+            NellymoserDecoder decoder = new NellymoserDecoder();
             float[] samples = new float[NellymoserDecoder.SAMPLES];
             boolean any = false;
-            byte[] tagHeader = new byte[11];
-            while (raf.getFilePointer() + 11 <= raf.length()) {
+            for (long[] tag : audioTags) {
                 if (cancel != null && cancel.get()) {
                     throw new IOException("استخراج صوت لغو شد.");
                 }
-                raf.readFully(tagHeader);
-                int type = tagHeader[0] & 0xFF;
-                int size = ((tagHeader[1] & 0xFF) << 16) | ((tagHeader[2] & 0xFF) << 8) | (tagHeader[3] & 0xFF);
-                long next = raf.getFilePointer() + size + 4L;
-                if (size <= 0 || next > raf.length()) {
-                    break;
-                }
-                if (type != 8) {
-                    raf.seek(next);
+                long payloadStart = tag[0];
+                int payloadSize = (int) tag[1];
+                if (payloadSize < 2) {
                     continue;
                 }
-                int first = raf.read();
-                if (first < 0) {
-                    break;
+                raf.seek(payloadStart);
+                int fb = raf.read();
+                if (fb < 0) {
+                    continue;
                 }
-                int payload = size - 1;
-                if (soundFormat < 0) {
-                    soundFormat = (first >> 4) & 0x0F;
-                    if (soundFormat == 4 || soundFormat == 6) {
-                        nelly = true;
-                        sampleRate = soundFormat == 4 ? 16000 : nellyRate6(first);
-                    } else if (soundFormat == 5) {
-                        nelly = true;
-                        sampleRate = 8000;
-                    } else if (soundFormat == 10) {
-                        // AAC داخل FLV
-                        raf.seek(0);
-                        return decodeAacFlv(flv, writer);
-                    } else if (soundFormat == 2 || soundFormat == 14) {
-                        // MP3 داخل FLV
-                        raf.seek(0);
-                        return decodeMp3Flv(flv, writer);
-                    } else if (soundFormat == 0 || soundFormat == 3) {
-                        // PCM داخل FLV
-                        raf.seek(0);
-                        return decodePcmFlv(flv, writer);
-                    } else {
-                        // کدک ناشناخته: MediaExtractor گوشی را امتحان کن.
-                        raf.seek(0);
-                        return decodeWithMediaCodec(flv, writer);
-                    }
-                    decoder = new NellymoserDecoder();
+                int dataLen = payloadSize - 1;
+                if (dataLen < 64) {
+                    continue;
                 }
-                if (!nelly) {
-                    return decodeWithMediaCodec(flv, writer);
+                byte[] data = new byte[dataLen];
+                raf.readFully(data);
+                int blocks = dataLen / 64;
+                for (int b = 0; b < blocks; b++) {
+                    decoder.decodeBlock(data, b * 64, samples, 0);
+                    writer.writeAtRate(samples, NellymoserDecoder.SAMPLES, sampleRate);
+                    any = true;
                 }
-                if (payload >= 64) {
-                    byte[] data = new byte[payload];
-                    raf.readFully(data);
-                    int blocks = payload / 64;
-                    for (int b = 0; b < blocks; b++) {
-                        decoder.decodeBlock(data, b * 64, samples, 0);
-                        writer.writeAtRate(samples, NellymoserDecoder.SAMPLES, sampleRate);
-                        any = true;
-                    }
-                    if (cancel != null && cancel.get()) {
-                        throw new IOException("استخراج صوت لغو شد.");
-                    }
-                }
-                raf.seek(next);
             }
             if (!any) {
-                if (soundFormat < 0) {
-                    throw new IOException("بدون تگ صوت (فقط تصویر/اسکریپت)");
-                }
-                throw new IOException("هیچ بلوک صوتی رمزگشایی نشد (کدک " + soundFormat + ")");
+                throw new IOException("هیچ بلوک صوتی رمزگشایی نشد (کدک " + soundFormat + ") [تگ‌ها: " + (tc.length() == 0 ? "هیچ" : tc) + "]");
             }
             return any;
-        } finally {
-            raf.close();
         }
+    }
+
+    /** پویش استاندارد تگ‌های FLV از یک آفست شروع. */
+    private static List<long[]> sequentialAudioTags(RandomAccessFile raf, long start, int[] typeCounts) throws IOException {
+        List<long[]> out = new ArrayList<>();
+        long len = raf.length();
+        long pos = start;
+        byte[] th = new byte[11];
+        while (pos + 11 <= len) {
+            raf.seek(pos);
+            raf.readFully(th);
+            int type = th[0] & 0xFF;
+            int size = ((th[1] & 0xFF) << 16) | ((th[2] & 0xFF) << 8) | (th[3] & 0xFF);
+            long next = pos + 11 + size + 4L;
+            if (size <= 0 || next > len) {
+                break;
+            }
+            if (type >= 0 && type < 256) {
+                typeCounts[type]++;
+            }
+            if (type == 8) {
+                out.add(new long[]{pos + 11, size});
+            }
+            pos = next;
+        }
+        return out;
+    }
+
+    /** پویش بایتی برای یافتن تگ‌های صوتی حتی در صورت خرابی PreviousTagSize. */
+    private static List<long[]> scanAudioTags(RandomAccessFile raf, int[] typeCounts) throws IOException {
+        List<long[]> out = new ArrayList<>();
+        long len = raf.length();
+        long pos = 0;
+        byte[] th = new byte[11];
+        while (pos < len) {
+            if (pos + 11 > len) {
+                pos++;
+                continue;
+            }
+            raf.seek(pos);
+            raf.readFully(th);
+            int type = th[0] & 0xFF;
+            int size = ((th[1] & 0xFF) << 16) | ((th[2] & 0xFF) << 8) | (th[3] & 0xFF);
+            if (type == 8 && size > 1 && size < (1 << 20) && pos + 11 + size + 4 <= len) {
+                if (typeCounts != null && type < 256) {
+                    typeCounts[type]++;
+                }
+                out.add(new long[]{pos + 11, size});
+                pos = pos + 11 + size + 4;
+                continue;
+            }
+            pos++;
+        }
+        return out;
     }
 
     /** PCM (SoundFormat 0/3) داخل FLV را به WAV می‌نویسد. */

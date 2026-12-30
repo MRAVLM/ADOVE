@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/upload-mobile-apk.yml'
-      - 'mobile/dist/ADOVE-Mobile-4.1.2-mobile.apk'
+      - 'mobile/dist/ADOVE-Mobile-4.1.3-mobile.apk'
   workflow_dispatch:
 
 permissions:
@@ -16,14 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check SHA256 and upload APK to v4.1.2-mobile
+      - name: Check SHA256 and upload APK to v4.1.3-mobile
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="v4.1.2-mobile"
-          FILE="mobile/dist/ADOVE-Mobile-4.1.2-mobile.apk"
-          echo "9f2597545413ab247a24124b597ae63de59e17c75d6ca60283c14bcba9da80e2  $FILE" | sha256sum -c -
+          TAG="v4.1.3-mobile"
+          FILE="mobile/dist/ADOVE-Mobile-4.1.3-mobile.apk"
+          echo "700feec887e9eaf7a302bf81f9b207c1b0edbb2dcdd6f0b50443002e97616fe4  $FILE" | sha256sum -c -
           gh release view "$TAG" >/dev/null
           gh release upload "$TAG" "$FILE" --clobber
           gh release view "$TAG" --json assets
