@@ -2,6 +2,7 @@ package ir.mravlm.adove;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
     private static final int REQ_DEEPSEEK = 103;
     private static final int REQ_LOGIN = 104;
     private static final int REQ_CONNECT = 105;
+    private static final int REQ_AI_ANSWER = 106;
     private static final int REQ_PERMISSION = 55;
 
     private AppPrefs prefs;
@@ -66,6 +68,7 @@ public class MainActivity extends Activity {
 
     private volatile boolean running;
     private volatile CompletableFuture<String> pendingDeepSeek;
+    private volatile CompletableFuture<String> pendingAiAnswer;
     private volatile CompletableFuture<Boolean> pendingConnect;
 
     private String selectedAudioUri;
@@ -206,6 +209,10 @@ public class MainActivity extends Activity {
         btnFromText.setOnClickListener(v -> pickText());
         btnCancel.setOnClickListener(v -> {
             cancelFlag.set(true);
+            CompletableFuture<String> pending = pendingAiAnswer;
+            if (pending != null && !pending.isDone()) {
+                pending.completeExceptionally(new IOException("لغو شد."));
+            }
             setStatus("در حال توقف…");
         });
         btnDownloadModel.setOnClickListener(v -> startModelInstall());
@@ -257,6 +264,22 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_AI_ANSWER) {
+            CompletableFuture<String> future = pendingAiAnswer;
+            if (future != null && !future.isDone()) {
+                if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                    try {
+                        String text = readUriText(data.getData());
+                        future.complete(text);
+                    } catch (Exception e) {
+                        future.completeExceptionally(new IOException("خواندن پاسخ هوش مصنوعی ناموفق بود: " + e.getMessage()));
+                    }
+                } else {
+                    future.completeExceptionally(new IOException("انتخاب فایل پاسخ لغو شد."));
+                }
+            }
+            return;
+        }
         if (requestCode == REQ_CONNECT) {
             CompletableFuture<Boolean> future = pendingConnect;
             if (future != null && !future.isDone()) {
@@ -350,6 +373,19 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(this, DeepSeekActivity.class);
         intent.putExtra(DeepSeekActivity.EXTRA_MODE, "login");
         startActivityForResult(intent, REQ_LOGIN);
+    }
+
+    /** انتخاب فایل متن پاسخ هوش مصنوعی از گوشی. */
+    private void pickAiAnswer() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/json", "application/octet-stream"});
+        try {
+            startActivityForResult(intent, REQ_AI_ANSWER);
+        } catch (Exception e) {
+            toast("انتخاب فایل ممکن نشد: " + e.getMessage());
+        }
     }
 
     private String displayName(Uri uri, String fallback) {
@@ -952,10 +988,12 @@ public class MainActivity extends Activity {
 
         if (backend == 0 || backend == 1) {
             try {
-                progress(68, "ساخت جزوه با وب دیپ‌سیک (بدون کلید API)…");
-                log("پرامپت وب دیپ‌سیک: " + rawForPrompt.length() + " کاراکتر متن خام");
+                progress(68, "آماده‌سازی پرامپت برای هوش مصنوعی…");
+                log("پرامپت ساخت جزوه: " + rawForPrompt.length() + " کاراکتر متن خام");
                 String prompt = NotesHtml.buildPrompt(this, rawForPrompt);
-                String answer = askDeepSeek(prompt);
+                File promptFile = new File(out, title + ".prompt.txt");
+                FileStore.writeText(promptFile, prompt);
+                String answer = askUserForAiAnswer(prompt, promptFile);
                 String doc = NotesHtml.ensureDocument(NotesHtml.cleanAnswer(answer), title);
                 if (doc.trim().length() < 200) {
                     throw new IOException("پاسخ دیپ‌سیک کوتاه یا نامعتبر بود.");
@@ -1021,6 +1059,50 @@ public class MainActivity extends Activity {
             btnOpen.setVisibility(View.VISIBLE);
             btnShare.setVisibility(View.VISIBLE);
         });
+    }
+
+    /** پرامپت را به کاربر می‌دهد تا در هوش مصنوعی دلخواه اجرا کند و فایل پاسخ را برگرداند. */
+    private String askUserForAiAnswer(final String prompt, final File promptFile) throws Exception {
+        checkCancel();
+        try {
+            FileStore.saveToDownloads(this, promptFile, promptFile.getName(), "text/plain");
+        } catch (Exception ignored) {
+        }
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("ADOVE prompt", prompt));
+            }
+        } catch (Exception ignored) {
+        }
+        final CompletableFuture<String> future = new CompletableFuture<>();
+        pendingAiAnswer = future;
+        ui(() -> {
+            toast("پرامپت در کلیپ‌بورد و Downloads/ADOVE ذخیره شد. آن را به هوش مصنوعی بدهید و فایل پاسخ (HTML) را انتخاب کنید.");
+            setStatus("در انتظار انتخاب فایل پاسخ هوش مصنوعی…");
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "text/html", "application/*", "*/*"});
+            try {
+                startActivityForResult(intent, REQ_AI_ANSWER);
+            } catch (Exception e) {
+                future.completeExceptionally(new IOException("باز کردن انتخابگر فایل ممکن نشد: " + e.getMessage()));
+            }
+        });
+        try {
+            return future.get(30, TimeUnit.MINUTES);
+        } catch (TimeoutException e) {
+            throw new IOException("فایل پاسخ هوش مصنوعی در زمان مجاز انتخاب نشد.");
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            throw new IOException(cause == null || cause.getMessage() == null ? "ساخت جزوه لغو شد." : cause.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("اجرای انتخاب پاسخ قطع شد.");
+        } finally {
+            pendingAiAnswer = null;
+        }
     }
 
     /** اجرای دیپ‌سیک از نخ پس‌زمینه: اکتیویتی WebView را باز می‌کند و منتظر پاسخ می‌ماند. */

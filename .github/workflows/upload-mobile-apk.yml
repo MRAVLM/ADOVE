@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/upload-mobile-apk.yml'
-      - 'mobile/dist/ADOVE-Mobile-4.1.6-mobile.apk'
+      - 'mobile/dist/ADOVE-Mobile-4.1.7-mobile.apk'
   workflow_dispatch:
 
 permissions:
@@ -21,9 +21,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="v4.1.6-mobile"
-          FILE="mobile/dist/ADOVE-Mobile-4.1.6-mobile.apk"
-          echo "3d2df2e263f4ce8b7d56c066ff63fcaa1b5efdefc824c5b3272ed276a5e303cc  $FILE" | sha256sum -c -
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "v4.1.6-mobile" --notes "ADOVE Mobile 4.1.6"
+          TAG="v4.1.7-mobile"
+          FILE="mobile/dist/ADOVE-Mobile-4.1.7-mobile.apk"
+          echo "617bcb2eb0e7ce4a2e548e1d18432dd0bef26e63f267c3cadb8d38f01fd9b834  $FILE" | sha256sum -c -
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "v4.1.7-mobile" --notes "ADOVE Mobile 4.1.7"
           gh release upload "$TAG" "$FILE" --clobber
           gh release view "$TAG" --json assets

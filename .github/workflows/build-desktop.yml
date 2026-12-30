@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v4.1.6-mobile"
+          TAG="v4.1.7-mobile"
           echo "Contents of desktop/dist:"
           ls -la desktop/dist || true
           EXE=$(find desktop/dist -maxdepth 1 -name '*.exe' | head -n 1)
