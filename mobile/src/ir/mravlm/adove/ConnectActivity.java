@@ -119,6 +119,14 @@ public class ConnectActivity extends Activity {
             try {
                 webView.stopLoading();
                 webView.setWebViewClient(new WebViewClient());
+                android.view.ViewParent parent = webView.getParent();
+                if (parent instanceof android.view.ViewGroup) {
+                    ((android.view.ViewGroup) parent).removeView(webView);
+                }
+                webView.loadUrl("about:blank");
+            } catch (Exception ignored) {
+            }
+            try {
                 webView.destroy();
             } catch (Exception ignored) {
             }

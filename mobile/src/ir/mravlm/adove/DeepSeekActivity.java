@@ -196,6 +196,7 @@ public class DeepSeekActivity extends Activity {
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+        settings.setSupportMultipleWindows(true);
         try {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         } catch (Exception ignored) {
@@ -212,25 +213,18 @@ public class DeepSeekActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-                // همهٔ نشانی‌های وب داخل خود WebView باز می‌شوند تا نشست حفظ شود و
-                // کاربر به مرورگر بیرونی پرتاب نشود (ساخت جزوه خودکار بماند).
-                if ("http".equals(scheme) || "https".equals(scheme)) {
-                    return false;
+                return handleUrl(request == null ? null : request.getUrl());
+            }
+
+            // سازگاری با Android < 24 و فراخوانی‌های قدیمی‌تر.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                Uri uri = null;
+                try {
+                    uri = Uri.parse(url);
+                } catch (Exception ignored) {
                 }
-                // فقط طرح‌های رایج کاربرمحور (تماس، ایمیل، پیامک) به بیرون سپرده می‌شوند.
-                if ("tel".equals(scheme) || "mailto".equals(scheme) || "sms".equals(scheme)) {
-                    try {
-                        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-                        startActivity(intent);
-                    } catch (Exception ignored) {
-                    }
-                    return true;
-                }
-                // سایر طرح‌ها (intent:, market:, طرح‌های اختصاصی اپ‌ها و ...) هرگز بیرون نمی‌روند
-                // تا از بسته‌شدن/پرتاب شدن اپ جلوگیری شود.
-                return true;
+                return handleUrl(uri);
             }
         });
         // جلوگیری از بازشدن پنجره/تب جدید (که می‌تواند به مرورگر بیرونی پرتاب شود).
@@ -253,6 +247,29 @@ public class DeepSeekActivity extends Activity {
 
         startedAt = SystemClock.elapsedRealtime();
         handler.postDelayed(poller, 2000);
+    }
+
+    /** تصمیم‌گیری برای هر نشانی: وب داخل WebView می‌ماند؛ طرح‌های کاربرمحور بیرون می‌روند؛ بقیه بلوک می‌شوند. */
+    private boolean handleUrl(Uri uri) {
+        if (uri == null) {
+            return true;
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        // همهٔ نشانی‌های وب داخل خود WebView باز می‌شوند.
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            return false;
+        }
+        // طرح‌های رایج کاربرمحور به بیرون سپرده می‌شوند.
+        if ("tel".equals(scheme) || "mailto".equals(scheme) || "sms".equals(scheme)) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                startActivity(intent);
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+        // بقیه طرح‌ها بلوک می‌شوند تا اپ به بیرون پرتاب نشود.
+        return true;
     }
 
     private void reloadPage() {
@@ -514,6 +531,15 @@ public class DeepSeekActivity extends Activity {
             try {
                 webView.stopLoading();
                 webView.setWebViewClient(new WebViewClient());
+                // جدا کردن از والد قبل از نابودی برای جلوگیری از کرش بومی.
+                android.view.ViewParent parent = webView.getParent();
+                if (parent instanceof android.view.ViewGroup) {
+                    ((android.view.ViewGroup) parent).removeView(webView);
+                }
+                webView.loadUrl("about:blank");
+            } catch (Exception ignored) {
+            }
+            try {
                 webView.destroy();
             } catch (Exception ignored) {
             }
